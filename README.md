@@ -20,6 +20,4 @@ curl -fsSL "https://raw.githubusercontent.com/sanggarp1234/fre1/main/core.sh" -o
 
 Salin dan jalankan perintah berikut di terminal VPS:
 
-```curl -fsSL "https://raw.githubusercontent.com/sanggarp1234/fre1/main/core.sh" -o /root/core.sh && chmod +x /root/core.sh && bash -n /root/core.sh && bash /root/core.sh
-
-```
+```curl -fsSL "https://raw.githubusercontent.com/sanggarp1234/fre1/main/core.sh" -o /root/core.sh && chmod +x /root/core.sh && bash -n /root/core.sh && bash /root/core.sh```
