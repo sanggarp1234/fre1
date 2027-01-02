@@ -1888,9 +1888,9 @@ fix_ssh_ws() {
     for svc in ssh dropbear ws; do
         systemctl restart "$svc" 2>/dev/null
         if systemctl is-active --quiet "$svc"; then
-            echo -e "  ${G}●${N} ${W}%-12s${N} ${G}ACTIVE${N}" | sed "s/%-12s/$svc/"
+            printf "  ${G}●${N} ${W}%-12s${N} ${G}ACTIVE${N}\n" "$svc"
         else
-            echo -e "  ${R}○${N} ${W}%-12s${N} ${R}OFF / gagal${N}" | sed "s/%-12s/$svc/"
+            printf "  ${R}○${N} ${W}%-12s${N} ${R}OFF / gagal${N}\n" "$svc"
         fi
     done
 }
