@@ -3477,3 +3477,129 @@ echo "0 2 * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > /etc/cron.
 systemctl restart cron
 
 exec /usr/local/sbin/menu
+
+
+cat << 'EOF' > /usr/local/sbin/frenet-list
+#!/bin/bash
+TYPE="$1" # ssh | v2ray | trojan
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+DOMAIN=$(cat /etc/xray/domain /etc/frenet/domain 2>/dev/null | head -n1)
+[ -z "$DOMAIN" ] && DOMAIN=$(curl -s ipv4.icanhazip.com 2>/dev/null || echo "-")
+
+if [ "$TYPE" = "ssh" ]; then
+    DB_DIR="/etc/frenet/ssh"
+    FILES=("$DB_DIR"/*.db)
+    TITLE="LIST MEMBER SSH"
+elif [ "$TYPE" = "v2ray" ]; then
+    DB_DIR="/etc/frenet/xray"
+    FILES=("$DB_DIR"/vmess-*.db "$DB_DIR"/vless-*.db)
+    TITLE="LIST MEMBER VMESS & VLESS"
+else
+    DB_DIR="/etc/frenet/xray"
+    FILES=("$DB_DIR"/trojan-*.db)
+    TITLE="LIST MEMBER TROJAN"
+fi
+
+VALID_FILES=()
+for f in "${FILES[@]}"; do
+    [ -e "$f" ] && VALID_FILES+=("$f")
+done
+
+clear
+echo -e " ${B}${C}${TITLE}${N}"
+echo -e " ${D}${LINE}${N}"
+
+if [ "${#VALID_FILES[@]}" -eq 0 ]; then
+    echo -e " ${Y}Belum ada akun.${N}"
+    echo -e " ${D}${LINE}${N}"
+    read -p " Enter..."
+    exit 0
+fi
+
+i=1
+for f in "${VALID_FILES[@]}"; do
+    if [ "$TYPE" = "ssh" ]; then
+        IFS='|' read -r U P EXP LIM < "$f"
+        printf " ${C}[%02d]${N} ${W}%s${N}\n" "$i" "$U"
+    else
+        IFS='|' read -r PROTO U CRED EXP QUOTA < "$f"
+        printf " ${C}[%02d]${N} ${W}%-16s${N} ${D}(%s)${N}\n" "$i" "$U" "${PROTO^^}"
+    fi
+    i=$((i+1))
+done
+
+echo -e " ${D}${LINE}${N}"
+echo -e " ${G}[C]${N} Ketik ${W}nomor${N} / ${W}nama user${N} untuk Cek Detail"
+echo -e " ${R}[0]${N} Kembali"
+echo -e " ${D}${LINE}${N}"
+echo -ne " ${B}${C}Cek User ›${N} "; read -r PICK
+
+[ -z "$PICK" ] || [ "$PICK" = "0" ] && exit 0
+
+TARGET=""
+if [[ "$PICK" =~ ^[0-9]+$ ]] && [ "$PICK" -ge 1 ] && [ "$PICK" -le "${#VALID_FILES[@]}" ]; then
+    TARGET="${VALID_FILES[$((PICK-1))]}"
+else
+    for f in "${VALID_FILES[@]}"; do
+        if [ "$TYPE" = "ssh" ]; then
+            IFS='|' read -r U _ < "$f"
+        else
+            IFS='|' read -r _ U _ < "$f"
+        fi
+        if [ "$U" = "$PICK" ]; then
+            TARGET="$f"
+            break
+        fi
+    done
+fi
+
+clear
+if [ -z "$TARGET" ]; then
+    echo -e " ${R}User '${PICK}' tidak ditemukan!${N}"
+    read -p " Enter..."
+    exit 0
+fi
+
+echo -e " ${B}${C}DETAIL AKUN${N}"
+echo -e " ${D}${LINE}${N}"
+if [ "$TYPE" = "ssh" ]; then
+    IFS='|' read -r U P EXP LIM < "$TARGET"
+    echo -e " ${W}Username${N}  : ${C}${U}${N}"
+    echo -e " ${W}Password${N}  : ${P}"
+    echo -e " ${W}Host/IP${N}   : ${DOMAIN}"
+    echo -e " ${W}Limit IP${N}  : ${LIM:-0} IP"
+    echo -e " ${W}Expired${N}   : ${Y}${EXP}${N}"
+    echo -e " ${W}Port WS${N}   : 80 / 443"
+else
+    IFS='|' read -r PROTO U CRED EXP QUOTA < "$TARGET"
+    echo -e " ${W}Username${N}  : ${C}${U}${N}"
+    echo -e " ${W}Protokol${N}  : ${PROTO^^}"
+    echo -e " ${W}Host/SNI${N}  : ${DOMAIN}"
+    echo -e " ${W}UUID/Pass${N} : ${CRED}"
+    echo -e " ${W}Kuota${N}     : ${QUOTA:-Unlimited} GB"
+    echo -e " ${W}Expired${N}   : ${Y}${EXP}${N}"
+    echo -e " ${W}Port TLS${N}  : 443"
+    echo -e " ${W}Port NTLS${N} : 80"
+fi
+echo -e " ${D}${LINE}${N}"
+read -p " Enter..."
+EOF
+chmod +x /usr/local/sbin/frenet-list
+
+cat << 'EOF' > /usr/local/sbin/member-ssh
+#!/bin/bash
+exec /usr/local/sbin/frenet-list ssh
+EOF
+
+cat << 'EOF' > /usr/local/sbin/member-v2ray
+#!/bin/bash
+exec /usr/local/sbin/frenet-list v2ray
+EOF
+
+cat << 'EOF' > /usr/local/sbin/member-trojan
+#!/bin/bash
+exec /usr/local/sbin/frenet-list trojan
+EOF
+
+chmod +x /usr/local/sbin/member-ssh /usr/local/sbin/member-v2ray /usr/local/sbin/member-trojan
