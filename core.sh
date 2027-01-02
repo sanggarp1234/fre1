@@ -3532,6 +3532,32 @@ done
 EOF
 
 [ -d /usr/local/sbin/menu ] && rm -rf /usr/local/sbin/menu
+cat << 'EOF' > /usr/local/sbin/clear-log
+#!/bin/bash
+C='[36m'; G='[32m'; Y='[33m'; W='[97m'; D='[90m'; N='[0m'; B='[1m'
+
+clear
+echo ""
+echo -e " ${B}${C}CLEAR LOG & CACHE${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
+
+# Kosongkan log Xray, Nginx, syslog, dll. tanpa menghapus file
+truncate -s 0 /var/log/xray/access.log /var/log/xray/error.log 2>/dev/null
+truncate -s 0 /var/log/nginx/access.log /var/log/nginx/error.log 2>/dev/null
+truncate -s 0 /var/log/syslog /var/log/auth.log /var/log/daemon.log /var/log/messages 2>/dev/null
+
+# Bersihkan cache RAM & journald (sisakan 1 hari terakhir)
+journalctl --vacuum-time=1d >/dev/null 2>&1
+sync && echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+
+echo -e " ${G}[OK]${N} ${W}Log Xray & Nginx dikosongkan${N}"
+echo -e " ${G}[OK]${N} ${W}Syslog & Auth log dibersihkan${N}"
+echo -e " ${G}[OK]${N} ${W}Cache RAM dibebaskan${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
+echo ""
+EOF
+chmod +x /usr/local/sbin/clear-log
+
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
@@ -3539,7 +3565,7 @@ C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m
 while true; do
     /usr/local/sbin/frenet-ui
     printf " ${C}[01]${N} ${W}%-16s${N} ${C}[08]${N} ${W}%s${N}\n" "SSH Websocket" "Fix Xray & Nginx"
-    printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Restart Servis"
+    printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Clear Log"
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
     printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
     printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Refresh IP VPS"
