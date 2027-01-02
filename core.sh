@@ -2998,9 +2998,17 @@ CNT_VMESS=$(count_proto "*vmess*" "/etc/frenet/xray")
 CNT_TRJAN=$(count_proto "*trojan*" "/etc/frenet/xray")
 
 BW_TODAY="0.00 MiB"
+BW_YEST="0.00 MiB"
+BW_MONTH="0.00 MiB"
 if command -v vnstat >/dev/null 2>&1; then
-    t_val=$(vnstat --oneline 2>/dev/null | awk -F';' '{print $4}' | xargs)
+    v_line=$(vnstat --oneline 2>/dev/null)
+    t_val=$(echo "$v_line" | awk -F';' '{print $6}' | xargs)
+    m_val=$(echo "$v_line" | awk -F';' '{print $11}' | xargs)
     [ -n "$t_val" ] && BW_TODAY="$t_val"
+    [ -n "$m_val" ] && BW_MONTH="$m_val"
+    y_date=$(date -d "yesterday" +%Y-%m-%d 2>/dev/null)
+    y_val=$(vnstat -d 2>/dev/null | awk -v d="$y_date" -F'|' '$1 ~ d {print $3}' | xargs)
+    [ -n "$y_val" ] && BW_YEST="$y_val"
 fi
 
 clear
@@ -3011,7 +3019,9 @@ printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
 printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
 printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
 printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
-printf " ${W}%-8s${N}: %s\n" "Traffic" "$BW_TODAY"
+printf " ${W}%-8s${N}: %s\n" "Hari Ini" "$BW_TODAY"
+printf " ${W}%-8s${N}: %s\n" "Kemarin" "$BW_YEST"
+printf " ${W}%-8s${N}: %s\n" "Bulanan" "$BW_MONTH"
 echo -e " ${D}────────────────────────────${N}"
 printf " "
 svc_st "dropbear" "" "DROP"; printf "   "
