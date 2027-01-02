@@ -13,5 +13,5 @@ cd ~/fre1 && chmod +x core.sh && bash core.sh
 Setelah instalasi selesai, jalankan:
 
 ```bash
-menu
+⚠️ warning dd0ss
 ```
