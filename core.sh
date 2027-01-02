@@ -3014,7 +3014,7 @@ fi
 clear
 echo ""
 echo -e " ${B}${C}SANGGAR FRENET${N}"
-echo -e " ${D}────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
 printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
 printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
 printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
@@ -3022,7 +3022,7 @@ printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
 printf " ${W}%-8s${N}: %s\n" "Hari Ini" "$BW_TODAY"
 printf " ${W}%-8s${N}: %s\n" "Kemarin" "$BW_YEST"
 printf " ${W}%-8s${N}: %s\n" "Bulanan" "$BW_MONTH"
-echo -e " ${D}────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
 printf " "
 svc_st "dropbear" "" "DROP"; printf "   "
 svc_st "ws" "" "WS"; printf "   "
@@ -3030,7 +3030,7 @@ svc_st "nginx" "" "NGX"; printf "   "
 svc_st "xray" "" "XRAY"
 echo ""
 printf " ${Y}SSH:%s${N}  ${Y}VMess:%s${N}  ${Y}VLESS:%s${N}  ${Y}Trojan:%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
-echo -e " ${D}────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
 EOF
 ln -sf /usr/local/sbin/frenet-ui /usr/bin/welcome
 chmod +x /usr/local/sbin/frenet-ui /usr/bin/welcome
@@ -3345,7 +3345,7 @@ while true; do
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
     echo -e " ${C}[15]${N} Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
-    echo -e " ${D}────────────────────────────────────${N}"
+    echo -e " ${D}────────────────────────────────────────${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
     case $opt in
         1|01) clear; m-ssh ;;
