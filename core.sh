@@ -3220,9 +3220,15 @@ echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
 printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
 REGION_CACHE="/tmp/frenet_region"
 if [ ! -s "$REGION_CACHE" ]; then
-    curl -s --max-time 3 https://ipinfo.io/country 2>/dev/null | tr -d "\n" > "$REGION_CACHE"
-    ORG=$(curl -s --max-time 3 https://ipinfo.io/org 2>/dev/null | sed "s/^AS[0-9]* //")
-    if [ -n "$ORG" ]; then echo " - $ORG" >> "$REGION_CACHE"; fi
+    CC=$(curl -s --max-time 3 https://ipinfo.io/country 2>/dev/null | tr -d "\r\n" | xargs)
+    ORG=$(curl -s --max-time 3 https://ipinfo.io/org 2>/dev/null | tr -d "\r" | head -n1 | sed -E "s/^AS[0-9]+[[:space:]]*//" | xargs)
+    if [ -n "$CC" ] && [ -n "$ORG" ]; then
+        printf "%s - %s\n" "$CC" "$ORG" > "$REGION_CACHE"
+    elif [ -n "$CC" ]; then
+        printf "%s\n" "$CC" > "$REGION_CACHE"
+    elif [ -n "$ORG" ]; then
+        printf "%s\n" "$ORG" > "$REGION_CACHE"
+    fi
 fi
 REGION_INFO=$(cat "$REGION_CACHE" 2>/dev/null)
 [ -z "$REGION_INFO" ] && REGION_INFO="-"
