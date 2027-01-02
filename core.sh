@@ -3014,7 +3014,7 @@ fi
 clear
 echo ""
 echo -e " ${B}${C}SANGGAR FRENET${N}"
-echo -e " ${D}────────────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────${N}"
 printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
 printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
 printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
@@ -3022,7 +3022,7 @@ printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
 printf " ${W}%-8s${N}: %s\n" "Hari Ini" "$BW_TODAY"
 printf " ${W}%-8s${N}: %s\n" "Kemarin" "$BW_YEST"
 printf " ${W}%-8s${N}: %s\n" "Bulanan" "$BW_MONTH"
-echo -e " ${D}────────────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────${N}"
 printf " "
 svc_st "dropbear" "" "DROP"; printf "   "
 svc_st "ws" "" "WS"; printf "   "
@@ -3030,7 +3030,7 @@ svc_st "nginx" "" "NGX"; printf "   "
 svc_st "xray" "" "XRAY"
 echo ""
 printf " ${Y}SSH:%s${N}  ${Y}VMess:%s${N}  ${Y}VLESS:%s${N}  ${Y}Trojan:%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
-echo -e " ${D}────────────────────────────────────────────${N}"
+echo -e " ${D}────────────────────────────${N}"
 EOF
 ln -sf /usr/local/sbin/frenet-ui /usr/bin/welcome
 chmod +x /usr/local/sbin/frenet-ui /usr/bin/welcome
@@ -3208,9 +3208,9 @@ NC='\033[0m'
 
 scan_domain() {
     clear
-    echo -e "${C_CYAN}╭────────────────────────────────────────────────────────╮${NC}"
+    echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
     echo -e "${C_CYAN}│   FRENET SCAN DOMAIN, BUG & SUBDO     │${NC}"
-    echo -e "${C_CYAN}╰────────────────────────────────────────────────────────╯${NC}"
+    echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
     echo -ne "${C_WHITE} Masukkan Domain / Bug (tanpa https://): ${NC}"
     read -r TARGET
     TARGET=$(echo "$TARGET" | sed -e 's|^[^/]*//||' -e 's|/.*$||' | tr -d ' ')
@@ -3259,11 +3259,11 @@ scan_domain() {
     echo -e "${C_WHITE} ⬤ ISP / Cloud :${NC} ${ISP:-Unknown} (${COUNTRY:-N/A})"
     echo -e "${C_WHITE} ⬤ Server      :${NC} ${SERVER_HDR:-Hidden}"
     [[ -n "$CF_RAY" ]] && echo -e "${C_GREEN} ⬤ Cloudflare  : Terdeteksi (Support CDN/WS)${NC}"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}"
     echo -e "${C_WHITE} ⬤ HTTP (80)   :${NC} ${C_YELLOW}${HTTP_LINE:-Timeout / Blocked}${NC}"
     echo -e "${C_WHITE} ⬤ HTTPS (443) :${NC} ${C_GREEN}${HTTPS_LINE:-Timeout / Blocked}${NC}"
     echo -e "${C_WHITE} ⬤ WS Check    :${NC} ${C_CYAN}${WS_LINE:-No Upgrade Response}${NC}"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}"
     echo -e "${C_WHITE} ⬤ Subdomain Aktif di Bawah ${C_CYAN}$TARGET${C_WHITE}:${NC}"
 
     ROOT_DOM=$(echo "$TARGET" | awk -F. '{if (NF>=2) print $(NF-1)"."$NF; else print $0}')
@@ -3288,35 +3288,35 @@ scan_domain() {
     done
 
     [[ "$FOUND_SUB" -eq 0 ]] && echo -e "   ${C_GRAY}- Tidak ada subdomain umum yang merespon.${NC}"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}\n"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}\n"
     read -n 1 -s -r -p " Tekan sembarang tombol untuk kembali..."
 }
 
 info_admin() {
     clear
-    echo -e "${C_CYAN}╭────────────────────────────────────────────────────────╮${NC}"
+    echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
     echo -e "${C_CYAN}│       INFO ADMIN SANGGAR FRENET       │${NC}"
-    echo -e "${C_CYAN}╰────────────────────────────────────────────────────────╯${NC}"
+    echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
     echo -e "${C_WHITE} ⬤ Brand       :${NC} ${C_GREEN}SANGGAR FRENET / VIP${NC}"
     echo -e "${C_WHITE} ⬤ WhatsApp    :${NC} ${C_CYAN}083100661823${NC}"
     echo -e "${C_WHITE} ⬤ Link WA     :${NC} https://wa.me/6283100661823"
     echo -e "${C_WHITE} ⬤ Website     :${NC} ${C_YELLOW}https://www.sanggarr.my.id/${NC}"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}"
     echo -e "${C_WHITE} ⬤ Layanan     :${NC} SSH WS, VMess, VLESS, Trojan"
     echo -e "${C_WHITE} ⬤ Server      :${NC} Singapore (SG) & Indonesia (ID)"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}\n"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}\n"
     read -n 1 -s -r -p " Tekan sembarang tombol untuk kembali..."
 }
 
 while true; do
     clear
-    echo -e "${C_CYAN}╭────────────────────────────────────────────────────────╮${NC}"
+    echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
     echo -e "${C_CYAN}│          [14] FRENET SCANNER          │${NC}"
-    echo -e "${C_CYAN}╰────────────────────────────────────────────────────────╯${NC}"
+    echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
     echo -e "  ${C_GREEN}[01]${C_WHITE} Scan Domain (200 OK & Subdomain)${NC}"
     echo -e "  ${C_GREEN}[02]${C_WHITE} Info Admin & Website Sanggar${NC}"
     echo -e "  ${C_RED}[00]${C_WHITE} Kembali ke Menu Utama${NC}"
-    echo -e "${C_GRAY} ────────────────────────────────────────────────────────${NC}"
+    echo -e "${C_GRAY} ────────────────────────────────────────${NC}"
     echo -ne "${C_WHITE} Pilih menu [00-02]: ${NC}"
     read -r OPT
 
@@ -3345,7 +3345,7 @@ while true; do
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
     echo -e " ${C}[15]${N} Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
-    echo -e " ${D}────────────────────────────────────────────────────────────${N}"
+    echo -e " ${D}────────────────────────────────────────────${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
     case $opt in
         1|01) clear; m-ssh ;;
