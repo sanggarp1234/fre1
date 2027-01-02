@@ -3849,13 +3849,12 @@ esac
 
 while true; do
     /usr/local/sbin/frenet-ui
-    printf " ${C}[01]${N} ${W}%-16s${N} ${C}[08]${N} ${W}%s${N}\n" "SSH Websocket" "Fix Xray & Nginx"
-    printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Clear Log"
-    printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
-    printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
-    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Anti DDoS"
-    printf " ${C}[06]${N} ${W}%-16s${N}\n" "Tema SC"
-    printf " ${C}[07]${N} ${W}%-16s${N}\n" "Backup & Restore"
+    printf " ${C}[01]${N} ${W}%-16s${N} ${C}[07]${N} ${W}%s${N}\n" "SSH Websocket" "Backup & Restore"
+    printf " ${C}[02]${N} ${W}%-16s${N} ${C}[08]${N} ${W}%s${N}\n" "VMess & VLESS" "Fix Xray & Nginx"
+    printf " ${C}[03]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "Trojan WS" "Clear Log"
+    printf " ${C}[04]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Info Port & SSL"
+    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "Ganti Banner" "Auto-Reboot & RAM"
+    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Tema SC" "Anti DDoS"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
     echo -e " ${D}${B_BL}${TL}${B_BR}${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
