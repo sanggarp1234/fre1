@@ -636,85 +636,119 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/lock-ssh
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-LOCK_DIR="/etc/frenet/lock"
-mkdir -p "$LOCK_DIR"
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+mkdir -p /etc/frenet/lock
 
-echo -e "\n ${B}${C}LOCK AKUN SSH${N}"
-echo -e " ${D}------------------------------------------${N}"
-ls /etc/frenet/ssh/*.db 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.db$//' | awk '{print " - " $0}'
-echo -e " ${D}------------------------------------------${N}"
-read -p " Username di-lock: " U
-[ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
+FILES=(/etc/frenet/ssh/*.db)
+VALID=()
+for f in "${FILES[@]}"; do
+    [ -e "$f" ] || continue
+    IFS='|' read -r U _ < "$f"
+    [ -n "$U" ] && [ ! -e "/etc/frenet/lock/ssh-$U" ] && VALID+=("$U")
+done
 
-if ! id "$U" >/dev/null 2>&1; then
-    echo -e " ${R}[!] User '${U}' tidak ditemukan di sistem.${N}"
-    exit 1
+clear
+echo -e " ${B}${C}LOCK AKUN SSH${N}"
+echo -e " ${D}${LINE}${N}"
+
+if [ "${#VALID[@]}" -eq 0 ]; then
+    echo -e " ${Y}Tidak ada akun SSH aktif.${N}"
+    echo -e " ${D}${LINE}${N}"
+    read -p " Enter..."
+    exit 0
 fi
 
-read -p " Durasi lock (menit, 0 = permanen/manual, default 2): " DUR
-DUR=${DUR:-2}
-[[ "$DUR" =~ ^[0-9]+$ ]] || DUR=2
+i=1
+for U in "${VALID[@]}"; do
+    printf " ${C}[%02d]${N} ${W}%s${N}\n" "$i" "$U"
+    i=$((i+1))
+done
 
-passwd -l "$U" >/dev/null 2>&1 || true
-pkill -KILL -u "$U" >/dev/null 2>&1 || true
+echo -e " ${D}${LINE}${N}"
+echo -e " ${R}[00]${N} Kembali"
+echo -e " ${D}${LINE}${N}"
+echo -ne " ${B}${C}Nomor / Username di-lock ›${N} "; read -r PICK
 
-if [ "$DUR" -gt 0 ]; then
-    SEC=$((DUR * 60))
-    UNLOCK_AT=$(( $(date +%s) + SEC ))
-    echo "$UNLOCK_AT" > "${LOCK_DIR}/${U}.lock"
-    echo -e " ${G}[OK] User ${Y}${U}${G} di-lock selama ${DUR} menit (otomatis unlock).${N}"
+[ -z "$PICK" ] || [ "$PICK" = "0" ] || [ "$PICK" = "00" ] && exit 0
+
+TARGET=""
+if [[ "$PICK" =~ ^[0-9]+$ ]] && [ "$PICK" -ge 1 ] && [ "$PICK" -le "${#VALID[@]}" ]; then
+    TARGET="${VALID[$((PICK-1))]}"
 else
-    rm -f "${LOCK_DIR}/${U}.lock"
-    echo -e " ${G}[OK] User ${Y}${U}${G} di-lock sampai di-unlock manual.${N}"
+    for U in "${VALID[@]}"; do
+        [ "$U" = "$PICK" ] && TARGET="$U" && break
+    done
 fi
+
+if [ -z "$TARGET" ]; then
+    echo -e "\n ${R}User '${PICK}' tidak ditemukan!${N}"
+else
+    passwd -l "$TARGET" >/dev/null 2>&1
+    usermod -L "$TARGET" >/dev/null 2>&1
+    pkill -u "$TARGET" >/dev/null 2>&1
+    touch "/etc/frenet/lock/ssh-$TARGET"
+    echo -e "\n ${G}Akun SSH '${TARGET}' berhasil di-LOCK!${N}"
+fi
+read -p " Enter..."
 EOF
 
 cat << 'EOF' > /usr/local/sbin/unlock-ssh
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-LOCK_DIR="/etc/frenet/lock"
-mkdir -p "$LOCK_DIR"
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+mkdir -p /etc/frenet/lock
 
-echo -e "\n ${B}${C}UNLOCK AKUN SSH${N}"
-echo -e " ${D}------------------------------------------${N}"
-FOUND=0
-for lf in "$LOCK_DIR"/*.lock; do
-    [ -e "$lf" ] || continue
-    UL=$(basename "$lf" .lock)
-    [[ "$UL" == xray-* ]] && continue
-    FOUND=1
-    TS=$(cat "$lf" 2>/dev/null || echo 0)
-    REM=$((TS - $(date +%s)))
-    if [ "$REM" -gt 0 ]; then
-        echo -e " - ${Y}${UL}${N} ${D}(auto-unlock ~${REM} detik lagi)${N}"
-    else
-        echo -e " - ${Y}${UL}${N} ${D}(menunggu proses unlock)${N}"
-    fi
-done
-for f in /etc/frenet/ssh/*.db; do
+FILES=(/etc/frenet/lock/ssh-*)
+VALID=()
+for f in "${FILES[@]}"; do
     [ -e "$f" ] || continue
-    UN=$(basename "$f" .db)
-    ST=$(passwd -S "$UN" 2>/dev/null | awk '{print $2}')
-    if [[ "$ST" == L* ]] && [ ! -f "${LOCK_DIR}/${UN}.lock" ]; then
-        FOUND=1
-        echo -e " - ${Y}${UN}${N} ${D}(locked manual)${N}"
-    fi
+    U=$(basename "$f" | sed 's/^ssh-//')
+    [ -n "$U" ] && VALID+=("$U")
 done
-[ "$FOUND" -eq 0 ] && echo -e " ${D}Tidak ada user SSH yang sedang di-lock.${N}"
-echo -e " ${D}------------------------------------------${N}"
 
-read -p " Username di-unlock: " U
-[ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
+clear
+echo -e " ${B}${C}UNLOCK AKUN SSH${N}"
+echo -e " ${D}${LINE}${N}"
 
-if ! id "$U" >/dev/null 2>&1; then
-    echo -e " ${R}[!] User '${U}' tidak ditemukan di sistem.${N}"
-    exit 1
+if [ "${#VALID[@]}" -eq 0 ]; then
+    echo -e " ${Y}Tidak ada akun SSH yang di-lock.${N}"
+    echo -e " ${D}${LINE}${N}"
+    read -p " Enter..."
+    exit 0
 fi
 
-passwd -u "$U" >/dev/null 2>&1 || true
-rm -f "${LOCK_DIR}/${U}.lock"
-echo -e " ${G}[OK] User ${Y}${U}${G} berhasil di-unlock!${N}"
+i=1
+for U in "${VALID[@]}"; do
+    printf " ${C}[%02d]${N} ${W}%s${N}\n" "$i" "$U"
+    i=$((i+1))
+done
+
+echo -e " ${D}${LINE}${N}"
+echo -e " ${R}[00]${N} Kembali"
+echo -e " ${D}${LINE}${N}"
+echo -ne " ${B}${C}Nomor / Username di-unlock ›${N} "; read -r PICK
+
+[ -z "$PICK" ] || [ "$PICK" = "0" ] || [ "$PICK" = "00" ] && exit 0
+
+TARGET=""
+if [[ "$PICK" =~ ^[0-9]+$ ]] && [ "$PICK" -ge 1 ] && [ "$PICK" -le "${#VALID[@]}" ]; then
+    TARGET="${VALID[$((PICK-1))]}"
+else
+    for U in "${VALID[@]}"; do
+        [ "$U" = "$PICK" ] && TARGET="$U" && break
+    done
+fi
+
+if [ -z "$TARGET" ]; then
+    echo -e "\n ${R}User '${PICK}' tidak ditemukan!${N}"
+else
+    passwd -u "$TARGET" >/dev/null 2>&1
+    usermod -U "$TARGET" >/dev/null 2>&1
+    rm -f "/etc/frenet/lock/ssh-$TARGET"
+    echo -e "\n ${G}Akun SSH '${TARGET}' berhasil di-UNLOCK!${N}"
+fi
+read -p " Enter..."
 EOF
 
 # ==========================================================
@@ -1315,114 +1349,179 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/lock-xray
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
-mkdir -p "$DB_DIR" "$LOCK_DIR"
+TYPE="$1" # v2ray | trojan
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+mkdir -p /etc/frenet/lock
 
-FILTER="${1:-all}"
+if [ "$TYPE" = "trojan" ]; then
+    FILES=(/etc/frenet/xray/trojan-*.db)
+    TITLE="LOCK AKUN TROJAN"
+else
+    FILES=(/etc/frenet/xray/vmess-*.db /etc/frenet/xray/vless-*.db)
+    TITLE="LOCK AKUN VMESS & VLESS"
+fi
 
-echo -e "\n ${B}${C}LOCK AKUN XRAY (${FILTER^^})${N}"
-echo -e " ${D}------------------------------------------${N}"
-for f in "$DB_DIR"/*.db; do
+VALID_U=(); VALID_P=(); VALID_F=()
+for f in "${FILES[@]}"; do
     [ -e "$f" ] || continue
-    IFS='|' read -r P U _ EXP < "$f"
-    if [ "$FILTER" = "v2ray" ] && [[ "$P" != "vmess" && "$P" != "vless" ]]; then continue; fi
-    if [ "$FILTER" = "trojan" ] && [ "$P" != "trojan" ]; then continue; fi
-    ST=""
-    [ -f "${LOCK_DIR}/xray-${P}-${U}.lock" ] && ST=" ${R}[LOCKED]${N}"
-    printf " - %-14s [${C}%s${N}] Exp: %s%b\n" "$U" "$P" "$EXP" "$ST"
+    IFS='|' read -r PROTO U CRED EXP QUOTA < "$f"
+    [ -z "$U" ] && continue
+    [ -e "/etc/frenet/lock/${PROTO}-${U}" ] && continue
+    VALID_U+=("$U"); VALID_P+=("$PROTO"); VALID_F+=("$f")
 done
-echo -e " ${D}------------------------------------------${N}"
 
-read -p " Username di-lock: " U
-[ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
+clear
+echo -e " ${B}${C}${TITLE}${N}"
+echo -e " ${D}${LINE}${N}"
 
-if [ "$FILTER" = "v2ray" ]; then
-    F=$(ls "$DB_DIR"/vmess-"${U}".db "$DB_DIR"/vless-"${U}".db 2>/dev/null | head -n1)
-elif [ "$FILTER" = "trojan" ]; then
-    F="$DB_DIR/trojan-${U}.db"
+if [ "${#VALID_U[@]}" -eq 0 ]; then
+    echo -e " ${Y}Tidak ada akun aktif.${N}"
+    echo -e " ${D}${LINE}${N}"
+    read -p " Enter..."
+    exit 0
+fi
+
+i=1
+for idx in "${!VALID_U[@]}"; do
+    printf " ${C}[%02d]${N} ${W}%-16s${N} ${D}(%s)${N}\n" "$i" "${VALID_U[$idx]}" "${VALID_P[$idx]^^}"
+    i=$((i+1))
+done
+
+echo -e " ${D}${LINE}${N}"
+echo -e " ${R}[00]${N} Kembali"
+echo -e " ${D}${LINE}${N}"
+echo -ne " ${B}${C}Nomor / Username di-lock ›${N} "; read -r PICK
+
+[ -z "$PICK" ] || [ "$PICK" = "0" ] || [ "$PICK" = "00" ] && exit 0
+
+IDX=""
+if [[ "$PICK" =~ ^[0-9]+$ ]] && [ "$PICK" -ge 1 ] && [ "$PICK" -le "${#VALID_U[@]}" ]; then
+    IDX=$((PICK-1))
 else
-    F=$(ls "$DB_DIR"/vmess-"${U}".db "$DB_DIR"/vless-"${U}".db "$DB_DIR"/trojan-"${U}".db 2>/dev/null | head -n1)
+    for j in "${!VALID_U[@]}"; do
+        [ "${VALID_U[$j]}" = "$PICK" ] && IDX="$j" && break
+    done
 fi
 
-if [ -z "$F" ] || [ ! -f "$F" ]; then
-    echo -e " ${R}[!] User '${U}' tidak ditemukan.${N}"
-    exit 1
-fi
-
-read -p " Durasi lock (menit, 0 = manual, default 2): " DUR
-DUR=${DUR:-2}
-[[ "$DUR" =~ ^[0-9]+$ ]] || DUR=2
-
-IFS='|' read -r P _ CRED _ < "$F"
-/usr/local/sbin/xray-helper del "$P" "$CRED"
-systemctl restart xray
-
-if [ "$DUR" -gt 0 ]; then
-    UNLOCK_AT=$(( $(date +%s) + (DUR * 60) ))
-    echo "$UNLOCK_AT" > "${LOCK_DIR}/xray-${P}-${U}.lock"
-    echo -e " ${G}[OK] Akun ${Y}${U}${G} (${P}) di-lock ${DUR} menit (auto-unlock).${N}"
+if [ -z "$IDX" ]; then
+    echo -e "\n ${R}User '${PICK}' tidak ditemukan!${N}"
 else
-    echo "0" > "${LOCK_DIR}/xray-${P}-${U}.lock"
-    echo -e " ${G}[OK] Akun ${Y}${U}${G} (${P}) di-lock manual.${N}"
+    U="${VALID_U[$IDX]}"
+    P="${VALID_P[$IDX]}"
+    touch "/etc/frenet/lock/${P}-${U}"
+    # Hapus dari config xray tanpa menghapus file .db
+    python3 - << PY
+import json, os
+for cfg in ["/etc/xray/config.json", "/usr/local/etc/xray/config.json"]:
+    if not os.path.exists(cfg): continue
+    with open(cfg) as f: data = json.load(f)
+    changed = False
+    for inb in data.get("inbounds", []):
+        clients = inb.get("settings", {}).get("clients", [])
+        new_c = [c for c in clients if c.get("email") != "$U"]
+        if len(new_c) != len(clients):
+            inb["settings"]["clients"] = new_c
+            changed = True
+    if changed:
+        with open(cfg, "w") as f: json.dump(data, f, indent=2)
+PY
+    systemctl restart xray >/dev/null 2>&1
+    echo -e "\n ${G}Akun ${P^^} '${U}' berhasil di-LOCK!${N}"
 fi
+read -p " Enter..."
 EOF
 
 cat << 'EOF' > /usr/local/sbin/unlock-xray
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
-mkdir -p "$DB_DIR" "$LOCK_DIR"
+TYPE="$1" # v2ray | trojan
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+mkdir -p /etc/frenet/lock
 
-FILTER="${1:-all}"
-NOW=$(date +%s)
-
-echo -e "\n ${B}${C}UNLOCK AKUN XRAY (${FILTER^^})${N}"
-echo -e " ${D}------------------------------------------${N}"
-FOUND=0
-for lf in "$LOCK_DIR"/xray-*.lock; do
-    [ -e "$lf" ] || continue
-    BASE=$(basename "$lf" .lock)
-    P=$(echo "$BASE" | cut -d'-' -f2)
-    U=$(echo "$BASE" | cut -d'-' -f3-)
-    if [ "$FILTER" = "v2ray" ] && [[ "$P" != "vmess" && "$P" != "vless" ]]; then continue; fi
-    if [ "$FILTER" = "trojan" ] && [ "$P" != "trojan" ]; then continue; fi
-    FOUND=1
-    TS=$(cat "$lf" 2>/dev/null || echo 0)
-    if [ "$TS" -gt 0 ]; then
-        REM=$((TS - NOW))
-        [ "$REM" -lt 0 ] && REM=0
-        echo -e " - ${Y}${U}${N} [${C}${P}${N}] ${D}(auto-unlock ~${REM}s lagi)${N}"
-    else
-        echo -e " - ${Y}${U}${N} [${C}${P}${N}] ${D}(locked manual)${N}"
-    fi
-done
-[ "$FOUND" -eq 0 ] && echo -e " ${D}Tidak ada akun Xray yang sedang di-lock.${N}"
-echo -e " ${D}------------------------------------------${N}"
-
-read -p " Username di-unlock: " U
-[ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
-
-if [ "$FILTER" = "v2ray" ]; then
-    F=$(ls "$DB_DIR"/vmess-"${U}".db "$DB_DIR"/vless-"${U}".db 2>/dev/null | head -n1)
-elif [ "$FILTER" = "trojan" ]; then
-    F="$DB_DIR/trojan-${U}.db"
+if [ "$TYPE" = "trojan" ]; then
+    FILES=(/etc/frenet/lock/trojan-*)
+    TITLE="UNLOCK AKUN TROJAN"
 else
-    F=$(ls "$DB_DIR"/vmess-"${U}".db "$DB_DIR"/vless-"${U}".db "$DB_DIR"/trojan-"${U}".db 2>/dev/null | head -n1)
+    FILES=(/etc/frenet/lock/vmess-* /etc/frenet/lock/vless-*)
+    TITLE="UNLOCK AKUN VMESS & VLESS"
 fi
 
-if [ -z "$F" ] || [ ! -f "$F" ]; then
-    echo -e " ${R}[!] User '${U}' tidak ditemukan di database.${N}"
-    exit 1
+VALID_U=(); VALID_P=()
+for f in "${FILES[@]}"; do
+    [ -e "$f" ] || continue
+    BASE=$(basename "$f")
+    P="${BASE%%-*}"
+    U="${BASE#*-}"
+    [ -n "$U" ] && VALID_U+=("$U") && VALID_P+=("$P")
+done
+
+clear
+echo -e " ${B}${C}${TITLE}${N}"
+echo -e " ${D}${LINE}${N}"
+
+if [ "${#VALID_U[@]}" -eq 0 ]; then
+    echo -e " ${Y}Tidak ada akun yang di-lock.${N}"
+    echo -e " ${D}${LINE}${N}"
+    read -p " Enter..."
+    exit 0
 fi
 
-IFS='|' read -r P _ CRED _ < "$F"
-/usr/local/sbin/xray-helper add "$P" "$CRED" "$U"
-rm -f "${LOCK_DIR}/xray-${P}-${U}.lock"
-systemctl restart xray
-echo -e " ${G}[OK] Akun ${Y}${U}${G} (${P}) berhasil di-unlock!${N}"
+i=1
+for idx in "${!VALID_U[@]}"; do
+    printf " ${C}[%02d]${N} ${W}%-16s${N} ${D}(%s)${N}\n" "$i" "${VALID_U[$idx]}" "${VALID_P[$idx]^^}"
+    i=$((i+1))
+done
+
+echo -e " ${D}${LINE}${N}"
+echo -e " ${R}[00]${N} Kembali"
+echo -e " ${D}${LINE}${N}"
+echo -ne " ${B}${C}Nomor / Username di-unlock ›${N} "; read -r PICK
+
+[ -z "$PICK" ] || [ "$PICK" = "0" ] || [ "$PICK" = "00" ] && exit 0
+
+IDX=""
+if [[ "$PICK" =~ ^[0-9]+$ ]] && [ "$PICK" -ge 1 ] && [ "$PICK" -le "${#VALID_U[@]}" ]; then
+    IDX=$((PICK-1))
+else
+    for j in "${!VALID_U[@]}"; do
+        [ "${VALID_U[$j]}" = "$PICK" ] && IDX="$j" && break
+    done
+fi
+
+if [ -z "$IDX" ]; then
+    echo -e "\n ${R}User '${PICK}' tidak ditemukan!${N}"
+else
+    U="${VALID_U[$IDX]}"
+    P="${VALID_P[$IDX]}"
+    DB="/etc/frenet/xray/${P}-${U}.db"
+    rm -f "/etc/frenet/lock/${P}-${U}"
+    if [ -e "$DB" ]; then
+        IFS='|' read -r PROTO USER CRED EXP QUOTA < "$DB"
+        python3 - << PY
+import json, os
+for cfg in ["/etc/xray/config.json", "/usr/local/etc/xray/config.json"]:
+    if not os.path.exists(cfg): continue
+    with open(cfg) as f: data = json.load(f)
+    changed = False
+    for inb in data.get("inbounds", []):
+        if inb.get("protocol") != "$PROTO": continue
+        clients = inb.get("settings", {}).get("clients", [])
+        if any(c.get("email") == "$USER" for c in clients): continue
+        if "$PROTO" == "trojan":
+            clients.append({"password": "$CRED", "email": "$USER"})
+        else:
+            clients.append({"id": "$CRED", "email": "$USER"})
+        inb["settings"]["clients"] = clients
+        changed = True
+    if changed:
+        with open(cfg, "w") as f: json.dump(data, f, indent=2)
+PY
+        systemctl restart xray >/dev/null 2>&1
+    fi
+    echo -e "\n ${G}Akun ${P^^} '${U}' berhasil di-UNLOCK!${N}"
+fi
+read -p " Enter..."
 EOF
 
 cat << 'EOF' > /usr/local/sbin/renew-v2ray
