@@ -1693,9 +1693,31 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/fix-banner
 #!/bin/bash
-echo " Paste banner HTML lalu tekan Enter + Ctrl+D:"
-TMP=$(mktemp); cat > "$TMP"
-[ -s "$TMP" ] && mv "$TMP" /etc/issue.net && systemctl restart dropbear && echo " [OK] Banner updated!" || rm -f "$TMP"
+C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+clear
+echo -e "\n ${B}${C}GANTI BANNER SSH / DROPBEAR${N}"
+echo -e " ${D}------------------------------------------${N}"
+echo -e " ${Y}Banner saat ini:${N}"
+if [ -s /etc/issue.net ]; then
+    head -n 5 /etc/issue.net
+else
+    echo -e " ${D}(kosong / belum diatur)${N}"
+fi
+echo -e " ${D}------------------------------------------${N}"
+echo -e " Paste banner HTML baru, lalu tekan ${G}Enter${N} + ${G}Ctrl+D${N}"
+echo -e " (Langsung tekan ${Y}Ctrl+D${N} tanpa isi untuk batal)"
+echo ""
+TMP=$(mktemp)
+cat > "$TMP"
+if [ -s "$TMP" ]; then
+    mv "$TMP" /etc/issue.net
+    chmod 644 /etc/issue.net
+    systemctl restart dropbear ssh 2>/dev/null
+    echo -e "\n ${G}[OK] Banner berhasil diperbarui & servis di-restart!${N}"
+else
+    rm -f "$TMP"
+    echo -e "\n ${Y}[BATAL] Tidak ada perubahan pada banner.${N}"
+fi
 EOF
 
 cat << 'EOF' > /usr/local/sbin/fix-xray
@@ -2995,7 +3017,7 @@ while true; do
     echo -e " ${C}[07]${N} Clean Expired"
     echo -e " ${C}[08]${N} Lock User"
     echo -e " ${C}[09]${N} Unlock User"
-    echo -e " ${C}[10]${N} Info SlowDNS & Port"
+    echo -e " ${C}[10]${N} Info Port & SSL"
     echo -e " ${R}[00]${N} Kembali"
     echo -e " ${D}-------------------------------------${N}"
     echo -ne " ${C}SSH ›${N} "; read o
@@ -3009,7 +3031,7 @@ while true; do
         7|07) clear; xp; pr ;;
         8|08) clear; lock-ssh; pr ;;
         9|09) clear; unlock-ssh; pr ;;
-        10) clear; cek-slowdns; pr ;;
+        10) clear; cek-port; pr ;;
         0|00) clear; exit 0 ;;
     esac
 done
