@@ -3171,9 +3171,9 @@ DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 svc_st() {
     local s1="$1" s2="${2:-}"
     if systemctl is-active --quiet "$s1" 2>/dev/null || { [ -n "$s2" ] && systemctl is-active --quiet "$s2" 2>/dev/null; }; then
-        printf "${G}%s${N}" "$3"
+        printf "${G}⬤${N} ${W}%s${N}" "$3"
     else
-        printf "${R}%s${N}" "$3"
+        printf "${R}◯${N} ${W}%s${N}" "$3"
     fi
 }
 
