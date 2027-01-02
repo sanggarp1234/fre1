@@ -3209,6 +3209,15 @@ echo ""
 echo -e " ${B}${C}SANGGAR FRENET${N}"
 echo -e " ${D}────────────────────────────────────────${N}"
 printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
+REGION_CACHE="/tmp/frenet_region"
+if [ ! -s "$REGION_CACHE" ]; then
+    curl -s --max-time 3 https://ipinfo.io/country 2>/dev/null | tr -d "\n" > "$REGION_CACHE"
+    ORG=$(curl -s --max-time 3 https://ipinfo.io/org 2>/dev/null | sed "s/^AS[0-9]* //")
+    if [ -n "$ORG" ]; then echo " - $ORG" >> "$REGION_CACHE"; fi
+fi
+REGION_INFO=$(cat "$REGION_CACHE" 2>/dev/null)
+[ -z "$REGION_INFO" ] && REGION_INFO="-"
+printf " ${W}%-8s${N}: %s\n" "Region" "$REGION_INFO"
 printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
 printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
 printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
