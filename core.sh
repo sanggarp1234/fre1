@@ -3222,7 +3222,7 @@ svc_st "ws" "" "WS"; printf "   "
 svc_st "nginx" "" "NGX"; printf "   "
 svc_st "xray" "" "XRAY"
 echo ""
-printf " ${Y}SSH:%s${N}  ${Y}VMess:%s${N}  ${Y}VLESS:%s${N}  ${Y}Trojan:%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
+printf " ${Y}SSH:${N} ${W}%s${N}  ${Y}VMess:${N} ${W}%s${N}  ${Y}VLESS:${N} ${W}%s${N}  ${Y}Trojan:${N} ${W}%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
 echo -e " ${D}────────────────────────────────────────${N}"
 EOF
 ln -sf /usr/local/sbin/frenet-ui /usr/bin/welcome
