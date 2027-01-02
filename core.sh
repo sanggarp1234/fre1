@@ -1724,26 +1724,41 @@ cat << 'EOF' > /usr/local/sbin/fix-xray
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 clear
-echo -e "\n ${B}${C}CEK & FIX XRAY / NGINX / WS / SLOWDNS${N}"
+echo -e "\n ${B}${C}CEK & FIX XRAY / NGINX / WS / SSH${N}"
 echo -e " ${D}------------------------------------------${N}"
 mkdir -p /var/log/xray && touch /var/log/xray/access.log /var/log/xray/error.log
 chown -R nobody:nogroup /var/log/xray && chmod 750 /var/log/xray && chmod 640 /var/log/xray/*.log
-systemctl unmask xray nginx dropbear ws 2>/dev/null
+systemctl unmask xray nginx dropbear ws ssh 2>/dev/null
 systemctl daemon-reload
-systemctl restart xray
+
+# Cek config Xray sebelum restart
+if [ -f /etc/xray/config.json ] && command -v xray >/dev/null 2>&1; then
+    if xray run -test -config /etc/xray/config.json >/dev/null 2>&1; then
+        systemctl restart xray
+    else
+        echo -e " ${R}[ERROR] Config Xray bermasalah:${N}"
+        xray run -test -config /etc/xray/config.json
+    fi
+else
+    systemctl restart xray
+fi
 sleep 1
 systemctl is-active --quiet xray && echo -e " Xray    : ${G}ON (active)${N}" || { echo -e " Xray    : ${R}OFF${N}"; journalctl -u xray -n 10 --no-pager; }
+
+# Cek config & status aktual Nginx
 if nginx -t >/dev/null 2>&1; then
-    systemctl restart nginx && echo -e " Nginx   : ${G}ON (active)${N}"
+    systemctl restart nginx
+    sleep 1
+    systemctl is-active --quiet nginx && echo -e " Nginx   : ${G}ON (active)${N}" || { echo -e " Nginx   : ${R}OFF${N}"; journalctl -u nginx -n 5 --no-pager; }
 else
-    echo -e " Nginx   : ${R}OFF${N}"; nginx -t
+    echo -e " Nginx   : ${R}OFF (Config Error)${N}"; nginx -t
 fi
-systemctl restart dropbear ws 2>/dev/null
+
+# Restart & cek Dropbear, WS, SSH
+systemctl restart dropbear ws ssh 2>/dev/null
 systemctl is-active --quiet dropbear && echo -e " Dropbr  : ${G}ON (active)${N}" || echo -e " Dropbr  : ${R}OFF${N}"
 systemctl is-active --quiet ws && echo -e " WS      : ${G}ON (active)${N}" || echo -e " WS      : ${R}OFF${N}"
-if [ -f /etc/systemd/system/frenet-slowdns.service ]; then
-    systemctl is-active --quiet frenet-slowdns && echo -e " SlowDNS : ${G}ON (active)${N}" || echo -e " SlowDNS : ${Y}OFF${N}"
-fi
+systemctl is-active --quiet ssh && echo -e " SSH     : ${G}ON (active)${N}" || echo -e " SSH     : ${R}OFF${N}"
 echo -e " ${D}------------------------------------------${N}"
 EOF
 
