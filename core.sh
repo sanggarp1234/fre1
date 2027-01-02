@@ -3324,9 +3324,50 @@ while true; do
         12) clear; m-reboot ;;
         13) rm -f /etc/frenet-net.cache; sleep 1 ;;
         14) clear; m-scan ;;
+        15) clear; update-sc ;;
         0|00|x|X) clear; exit 0 ;;
     esac
 done
+EOF
+
+cat << 'EOF' > /usr/local/sbin/update-sc
+#!/bin/bash
+C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+REPO_URL="https://github.com/sanggarp1234/fre1.git"
+REPO_DIR="/root/fre1"
+
+clear
+echo -e "\n ${B}${C}UPDATE SCRIPT SANGGAR FRENET${N}"
+echo -e " ${D}------------------------------------------${N}"
+echo -e " ${Y}Repo :${N} sanggarp1234/fre1 (branch: main)"
+echo -e " ${D}Menarik pembaruan terbaru dari GitHub...${N}\n"
+
+if [ -d "$REPO_DIR/.git" ]; then
+    cd "$REPO_DIR" || exit 1
+    git fetch origin main
+    git reset --hard origin/main
+else
+    rm -rf "$REPO_DIR"
+    git clone "$REPO_URL" "$REPO_DIR" || { echo -e " ${R}[ERROR] Gagal clone repo!${N}"; exit 1; }
+    cd "$REPO_DIR" || exit 1
+fi
+
+cp "$REPO_DIR/core.sh" /root/core.sh
+
+# Update Menu 1 (m-ssh) jika masih pakai label lama
+sed -i 's/\[10\]${N} Info SlowDNS & Port/\[10\]${N} Info Port \& SSL/' /usr/local/sbin/m-ssh 2>/dev/null
+sed -i 's/10) clear; cek-slowdns; pr ;;/10) clear; cek-port; pr ;;/' /usr/local/sbin/m-ssh 2>/dev/null
+
+# Ekstrak ulang fix-banner & update-sc dari core.sh terbaru
+awk "/cat << 'EOF' > \/usr\/local\/sbin\/fix-banner/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/fix-banner
+awk "/cat << 'EOF' > \/usr\/local\/sbin\/update-sc/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/update-sc
+awk "/cat << 'EOF' > \/usr\/local\/sbin\/menu/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/menu
+
+chmod +x /usr/local/sbin/fix-banner /usr/local/sbin/update-sc /usr/local/sbin/menu /usr/local/sbin/m-ssh 2>/dev/null
+
+echo -e "\n ${G}[OK] Script berhasil diperbarui ke versi terbaru!${N}"
+echo -e " ${D}------------------------------------------${N}"
+read -p " Tekan Enter untuk kembali ke menu..."
 EOF
 
 # ==========================================================
@@ -3362,7 +3403,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-chmod +x /usr/local/sbin/{ssh-conn-list,frenet-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,xp,frenet-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
+chmod +x /usr/local/sbin/{ssh-conn-list,frenet-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,xp,frenet-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,update-sc,menu}
 ln -sf /usr/local/sbin/menu /usr/bin/menu
 ln -sf /usr/local/sbin/restore-gdrive /usr/local/sbin/restore-link
 
