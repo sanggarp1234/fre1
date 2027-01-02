@@ -3307,6 +3307,7 @@ while true; do
     printf " ${C}[06]${N} ${W}%-16s${N} ${Y}[13]${N} ${W}%s${N}\n" "Hapus Expired" "Refresh IP VPS"
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
     echo -e " ${C}[15]${N} Update Script"
+    echo -e " ${C}[15]${N} Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
     echo -e " ${D}────────────────────────────────────────────${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
@@ -3325,6 +3326,7 @@ while true; do
         12) clear; m-reboot ;;
         13) rm -f /etc/frenet-net.cache; sleep 1 ;;
         14) clear; m-scan ;;
+        15) clear; update-sc ;;
         15) clear; update-sc ;;
         15) clear; update-sc ;;
         0|00|x|X) clear; exit 0 ;;
