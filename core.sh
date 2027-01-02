@@ -2736,90 +2736,93 @@ EOF
 # ==========================================================
 cat << 'EOF' > /usr/local/sbin/cek-port
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
-CRT="/etc/xray/xray.crt"
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+DOMAIN=$(cat /etc/xray/domain /etc/frenet/domain 2>/dev/null | head -n1)
+[ -z "$DOMAIN" ] && DOMAIN="-"
+
+chk_svc() {
+    local label="$1" svc="$2"
+    if systemctl is-active --quiet "$svc" 2>/dev/null; then
+        printf "  ${G}●${N} ${W}%-16s${N} ${G}%s${N}\n" "$label" "ACTIVE"
+    else
+        printf "  ${R}○${N} ${W}%-16s${N} ${R}%s${N}\n" "$label" "OFF"
+    fi
+}
+
+chk_port() {
+    local port="$1" label="$2"
+    if ss -tulnp 2>/dev/null | grep -qE ":${port}[[:space:]]"; then
+        printf "  ${G}●${N} ${C}%-6s${N} ${W}%-18s${N} ${G}%s${N}\n" "$port" "$label" "OPEN"
+    else
+        printf "  ${R}○${N} ${C}%-6s${N} ${W}%-18s${N} ${R}%s${N}\n" "$port" "$label" "CLOSED"
+    fi
+}
 
 clear
-echo -e "\n ${B}${C}INFO SISTEM, PORT & SSL${N}"
-echo -e " ${D}------------------------------------------${N}"
+echo -e " ${B}${C}INFO SISTEM, PORT & SSL${N}"
+echo -e " ${D}${LINE}${N}"
 
-echo -e " ${B}SERVIS${N}"
-if systemctl is-active --quiet ssh 2>/dev/null || systemctl is-active --quiet sshd 2>/dev/null; then
-    printf "  ${G}●${N} %-16s ${G}ACTIVE${N}\n" "ssh/sshd"
-else
-    printf "  ${R}○${N} %-16s ${R}OFF${N}\n" "ssh/sshd"
-fi
+echo -e " ${B}${Y}SERVIS${N}"
+chk_svc "ssh/sshd" "ssh"
+chk_svc "dropbear" "dropbear"
+chk_svc "ws" "ws"
+chk_svc "nginx" "nginx"
+chk_svc "xray" "xray"
+chk_svc "frenet-iplimit" "frenet-iplimit"
+chk_svc "frenet-slowdns" "frenet-slowdns"
+chk_svc "cron" "cron"
+chk_svc "ufw" "ufw"
 
-for svc in dropbear ws nginx xray frenet-iplimit frenet-slowdns cron; do
-    if systemctl is-active --quiet "$svc" 2>/dev/null; then
-        printf "  ${G}●${N} %-16s ${G}ACTIVE${N}\n" "$svc"
+echo -e " ${D}${LINE}${N}"
+echo -e " ${B}${Y}PORT LISTENING${N}"
+chk_port "22" "OpenSSH"
+chk_port "80" "Nginx HTTP/WS"
+chk_port "443" "Nginx HTTPS/TLS"
+chk_port "109" "Dropbear Alt"
+chk_port "143" "Dropbear Main"
+chk_port "5300" "SlowDNS UDP"
+chk_port "8080" "WS-SSH Backend"
+chk_port "10001" "Xray VMess WS"
+chk_port "10002" "Xray VLESS WS"
+chk_port "10003" "Xray Trojan WS"
+
+echo -e " ${D}${LINE}${N}"
+echo -e " ${B}${Y}SERTIFIKAT SSL${N} ${D}(${DOMAIN})${N}"
+CERT_FILE="/etc/xray/xray.crt"
+[ ! -f "$CERT_FILE" ] && CERT_FILE="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+if [ -f "$CERT_FILE" ]; then
+    EXP_DATE=$(openssl x509 -enddate -noout -in "$CERT_FILE" 2>/dev/null | cut -d= -f2)
+    EXP_SEC=$(date -d "$EXP_DATE" +%s 2>/dev/null)
+    NOW_SEC=$(date +%s)
+    LEFT_DAYS=$(( (EXP_SEC - NOW_SEC) / 86400 ))
+    echo -e "  ${W}Exp${N}   : ${C}${EXP_DATE}${N}"
+    if [ "$LEFT_DAYS" -le 14 ]; then
+        echo -e "  ${W}Sisa${N}  : ${R}${LEFT_DAYS} hari lagi${N}"
     else
-        printf "  ${R}○${N} %-16s ${R}OFF${N}\n" "$svc"
-    fi
-done
-
-if ufw status 2>/dev/null | grep -q "Status: active"; then
-    printf "  ${G}●${N} %-16s ${G}ACTIVE${N}\n" "ufw"
-else
-    printf "  ${R}○${N} %-16s ${R}OFF${N}\n" "ufw"
-fi
-
-echo -e "\n ${B}PORT LISTENING${N}"
-PORTS_INFO=(
-    "22|OpenSSH"
-    "80|Nginx HTTP/WS"
-    "443|Nginx HTTPS/TLS"
-    "109|Dropbear Alt"
-    "143|Dropbear Main"
-    "5300|SlowDNS UDP"
-    "8080|WS-SSH Backend"
-    "10001|Xray VMess WS"
-    "10002|Xray VLESS WS"
-    "10003|Xray Trojan WS"
-)
-SS_OUT=$(ss -tulpn 2>/dev/null)
-for item in "${PORTS_INFO[@]}"; do
-    P="${item%%|*}"
-    DESC="${item##*|}"
-    if echo "$SS_OUT" | grep -qE ":${P}\b"; then
-        printf "  ${G}●${N} %-6s %-18s ${G}OPEN${N}\n" "$P" "$DESC"
-    else
-        printf "  ${R}○${N} %-6s %-18s ${R}CLOSED${N}\n" "$P" "$DESC"
-    fi
-done
-
-echo -e "\n ${B}SERTIFIKAT SSL (${DOM})${N}"
-if [ -f "$CRT" ]; then
-    END_RAW=$(openssl x509 -enddate -noout -in "$CRT" 2>/dev/null | cut -d= -f2)
-    if [ -n "$END_RAW" ]; then
-        END_TS=$(date -d "$END_RAW" +%s 2>/dev/null)
-        NOW_TS=$(date +%s)
-        DAYS_LEFT=$(( (END_TS - NOW_TS) / 86400 ))
-        if [ "$DAYS_LEFT" -gt 15 ]; then
-            COL="$G"
-        elif [ "$DAYS_LEFT" -gt 0 ]; then
-            COL="$Y"
-        else
-            COL="$R"
-        fi
-        echo -e "  Exp   : ${C}${END_RAW}${N}"
-        echo -e "  Sisa  : ${COL}${DAYS_LEFT} hari lagi${N}"
-    else
-        echo -e "  ${R}[!] Gagal membaca tanggal sertifikat.${N}"
+        echo -e "  ${W}Sisa${N}  : ${G}${LEFT_DAYS} hari lagi${N}"
     fi
 else
-    echo -e "  ${R}[!] File ${CRT} tidak ditemukan.${N}"
+    echo -e "  ${R}Sertifikat tidak ditemukan${N}"
 fi
 
-echo -e "\n ${B}RESOURCE VPS${N}"
-RAM_INFO=$(free -h | awk '/Mem:/ {printf "%s terpakai / %s total (Sisa: %s)", $3, $2, $7}')
-DISK_INFO=$(df -h / | awk 'NR==2 {printf "%s terpakai / %s total (Sisa: %s, %s)", $3, $2, $4, $5}')
-LOAD_INFO=$(uptime | awk -F'load average:' '{print $2}' | xargs)
-echo -e "  RAM   : ${Y}${RAM_INFO}${N}"
-echo -e "  Disk  : ${C}${DISK_INFO}${N}"
-echo -e "  Load  : ${D}${LOAD_INFO}${N}"
-echo -e " ${D}------------------------------------------${N}"
+echo -e " ${D}${LINE}${N}"
+echo -e " ${B}${Y}RESOURCE VPS${N}"
+RAM_USED=$(free -h | awk '/^Mem:/ {print $3}')
+RAM_TOT=$(free -h | awk '/^Mem:/ {print $2}')
+RAM_FREE=$(free -h | awk '/^Mem:/ {print $7}')
+DISK_USED=$(df -h / | awk 'NR==2 {print $3}')
+DISK_TOT=$(df -h / | awk 'NR==2 {print $2}')
+DISK_FREE=$(df -h / | awk 'NR==2 {print $4}')
+DISK_PCT=$(df -h / | awk 'NR==2 {print $5}')
+LOAD=$(uptime | awk -F'load average:' '{print $2}' | xargs)
+
+echo -e "  ${W}RAM${N}   : ${C}${RAM_USED}${N} / ${RAM_TOT} ${D}(Sisa: ${RAM_FREE})${N}"
+echo -e "  ${W}Disk${N}  : ${C}${DISK_USED}${N} / ${DISK_TOT} ${D}(Sisa: ${DISK_FREE}, ${DISK_PCT})${N}"
+echo -e "  ${W}Load${N}  : ${C}${LOAD}${N}"
+echo -e " ${D}${LINE}${N}"
+read -n 1 -s -r -p " Tekan tombol apa saja untuk kembali..."
+echo ""
 EOF
 
 cat << 'EOF' > /usr/local/sbin/cek-bw
