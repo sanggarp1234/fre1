@@ -1,23 +1,15 @@
-# fre1
+cd ~/fre1 && python3 - << 'PY'
+from pathlib import Path
 
-Modul menu dan helper **SANGGAR VIP** untuk VPS Linux (Debian/Ubuntu) yang tersinkron ke `/root/core.sh` dan `/usr/local/sbin/`.
+readme = """# SANGGAR FRENET
 
-## Install
+Script manajemen VPS tunneling (SSH Websocket, VMess, VLESS, Trojan WS, SlowDNS, Xray, Nginx, vnstat).
 
-Salin dan jalankan perintah berikut di terminal VPS:
+## Instalasi
+
+Jalankan sebagai `root` di Debian/Ubuntu:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/sanggarp1234/fre1/main/core.sh" -o /root/core.sh \
-  && chmod +x /root/core.sh \
-  && bash -n /root/core.sh \
-  && bash /root/core.sh
-```
-
-## Catatan
-* Tidak mengubah konfigurasi Xray, SSH, Nginx, SSL, akun, maupun port VPN.
-* Disarankan backup folder menu dan `/root/core.sh` sebelum menimpa tampilan.
-## Install + banerr
-
-Salin dan jalankan perintah berikut di terminal VPS:
-
-```curl -fsSL "https://raw.githubusercontent.com/sanggarp1234/fre1/main/core.sh" -o /root/core.sh && chmod +x /root/core.sh && bash -n /root/core.sh && bash /root/core.sh```
+apt update -y && apt upgrade -y && apt install -y curl wget git python3
+git clone https://github.com/sanggarp1234/fre1.git ~/fre1
+cd ~/fre1 && chmod +x core.sh && bash core.sh
