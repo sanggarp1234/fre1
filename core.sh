@@ -3345,7 +3345,7 @@ while true; do
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
     echo -e " ${C}[15]${N} Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
-    echo -e " ${D}────────────────────────────────────────────${N}"
+    echo -e " ${D}────────────────────────────${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
     case $opt in
         1|01) clear; m-ssh ;;
