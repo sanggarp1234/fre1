@@ -3150,23 +3150,14 @@ EOF
 cat << 'EOF' > /usr/local/sbin/frenet-ui
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null || echo "5")
+THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null | tr -d '[:space:]')
+[ -z "$THEME_ID" ] && THEME_ID="5"
 case "$THEME_ID" in
-  1) # Cyberpunk Neon (Double Line + Magenta/Cyan)
-     C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'
-     B_TL='╔'; B_TR='╗' ;;
-  2) # Emerald Matrix (Heavy Line + Green)
-     C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
-     B_TL='┏'; B_TR='┓' ;;
-  3) # Crimson Red (Rounded Line + Red/Yellow)
-     C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'
-     B_TL='╭'; B_TR='╮' ;;
-  4) # Gold Luxury (Block 3D Line + Gold/Cyan)
-     C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀'
-     B_TL='▛'; B_TR='▜' ;;
-  *) # Tampilan Awal (Classic Thin Line)
-     C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'
-     B_TL=''; B_TR='' ;;
+  1) C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'; B_TL='╔'; B_TR='╗'; B_BL='╚'; B_BR='╝' ;;
+  2) C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'; B_TL='┏'; B_TR='┓'; B_BL='┗'; B_BR='┛' ;;
+  3) C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'; B_TL='╭'; B_TR='╮'; B_BL='╰'; B_BR='╯' ;;
+  4) C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='────────────────────────────────────────'; B_TL=''; B_TR=''; B_BL=''; B_BR='' ;;
+  *) C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'; B_TL=''; B_TR=''; B_BL=''; B_BR='' ;;
 esac
 
 [ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
@@ -3242,7 +3233,7 @@ printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
 printf " ${W}%-8s${N}: %s\n" "Hari Ini" "$BW_TODAY"
 printf " ${W}%-8s${N}: %s\n" "Kemarin" "$BW_YEST"
 printf " ${W}%-8s${N}: %s\n" "Bulanan" "$BW_MONTH"
-echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
+echo -e " ${D}${B_BL}${TL}${B_BR}${N}"
 printf " "
 svc_st "dropbear" "" "DROP"; printf "   "
 svc_st "ws" "" "WS"; printf "   "
@@ -3582,8 +3573,8 @@ THEME_FILE="/etc/xray/sc_theme"
 [ ! -f "$THEME_FILE" ] && echo "5" > "$THEME_FILE"
 CUR=$(cat "$THEME_FILE" 2>/dev/null)
 
-C='[36m'; M='[35m'; G='[32m'; R='[31m'; Y='[33m'
-W='[97m'; D='[90m'; N='[0m'; B='[1m'
+C='\033[36m'; M='\033[35m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'
+W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 
 clear
 echo ""
@@ -3603,14 +3594,12 @@ read -rp " Pilih tema (1-5 / 0): " opt
 case "$opt" in
     1|2|3|4|5)
         echo "$opt" > "$THEME_FILE"
-        echo -e "
- ${G}[OK]${N} ${W}Tema berhasil diubah ke [$opt]!${N}"
+        echo -e "\n ${G}[OK]${N} ${W}Tema berhasil diubah ke [$opt]!${N}"
         sleep 1
         ;;
     0) return 0 2>/dev/null || exit 0 ;;
     *)
-        echo -e "
- ${R}[!]${N} ${W}Pilihan tidak valid.${N}"
+        echo -e "\n ${R}[!]${N} ${W}Pilihan tidak valid.${N}"
         sleep 1
         ;;
 esac
@@ -3620,23 +3609,14 @@ chmod +x /usr/local/sbin/tema-sc
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null || echo "5")
+THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null | tr -d '[:space:]')
+[ -z "$THEME_ID" ] && THEME_ID="5"
 case "$THEME_ID" in
-  1) # Cyberpunk Neon (Double Line + Magenta/Cyan)
-     C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'
-     B_TL='╔'; B_TR='╗' ;;
-  2) # Emerald Matrix (Heavy Line + Green)
-     C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
-     B_TL='┏'; B_TR='┓' ;;
-  3) # Crimson Red (Rounded Line + Red/Yellow)
-     C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'
-     B_TL='╭'; B_TR='╮' ;;
-  4) # Gold Luxury (Block 3D Line + Gold/Cyan)
-     C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀'
-     B_TL='▛'; B_TR='▜' ;;
-  *) # Tampilan Awal (Classic Thin Line)
-     C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'
-     B_TL=''; B_TR='' ;;
+  1) C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'; B_TL='╔'; B_TR='╗'; B_BL='╚'; B_BR='╝' ;;
+  2) C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'; B_TL='┏'; B_TR='┓'; B_BL='┗'; B_BR='┛' ;;
+  3) C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'; B_TL='╭'; B_TR='╮'; B_BL='╰'; B_BR='╯' ;;
+  4) C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='────────────────────────────────────────'; B_TL=''; B_TR=''; B_BL=''; B_BR='' ;;
+  *) C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'; B_TL=''; B_TR=''; B_BL=''; B_BR='' ;;
 esac
 
 while true; do
@@ -3649,7 +3629,7 @@ while true; do
     printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Sanggar"
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
-    echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
+    echo -e " ${D}${B_BL}${TL}${B_BR}${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
     case $opt in
         1|01) clear; m-ssh ;;
