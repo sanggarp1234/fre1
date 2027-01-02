@@ -1821,56 +1821,147 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/fix-xray
 #!/bin/bash
-C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-clear
-echo -e "\n ${B}${C}CEK & FIX XRAY / NGINX / WS / SSH${N}"
-echo -e " ${D}------------------------------------------${N}"
+C='\033[36m'; Y='\033[33m'; G='\033[32m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+LINE="────────────────────────────────────────"
+DOMAIN=$(cat /etc/xray/domain /etc/frenet/domain 2>/dev/null | head -n1)
 
-# Deteksi user asli yang menjalankan xray.service
-XRAY_USER=$(systemctl show -p User --value xray 2>/dev/null)
-XRAY_GROUP=$(systemctl show -p Group --value xray 2>/dev/null)
-[ -z "$XRAY_USER" ] && XRAY_USER="root"
-[ -z "$XRAY_GROUP" ] && XRAY_GROUP=$(id -gn "$XRAY_USER" 2>/dev/null || echo "root")
+fix_xray_svc() {
+    echo -e "\n ${B}${Y}[1] Memperbaiki Xray...${N}"
+    mkdir -p /var/log/xray
+    touch /var/log/xray/access.log /var/log/xray/error.log
+    chown -R nobody:nogroup /var/log/xray 2>/dev/null || chown -R root:root /var/log/xray
+    chmod 666 /var/log/xray/access.log /var/log/xray/error.log
+    chmod 755 /var/log/xray
 
-mkdir -p /var/log/xray
-touch /var/log/xray/access.log /var/log/xray/error.log
-chown -R "${XRAY_USER}:${XRAY_GROUP}" /var/log/xray 2>/dev/null
-chmod 755 /var/log/xray
-chmod 664 /var/log/xray/*.log
+    CFG="/etc/xray/config.json"
+    [ ! -f "$CFG" ] && CFG="/usr/local/etc/xray/config.json"
 
-systemctl unmask xray nginx dropbear ws ssh 2>/dev/null
-systemctl daemon-reload
-
-# Deteksi path config Xray (/usr/local/etc/xray atau /etc/xray)
-XRAY_CFG="/usr/local/etc/xray/config.json"
-[ ! -f "$XRAY_CFG" ] && XRAY_CFG="/etc/xray/config.json"
-
-if [ -f "$XRAY_CFG" ] && command -v xray >/dev/null 2>&1; then
-    if xray run -test -config "$XRAY_CFG" >/dev/null 2>&1; then
-        systemctl restart xray
-    else
-        echo -e " ${R}[ERROR] Config Xray bermasalah:${N}"
-        xray run -test -config "$XRAY_CFG"
+    if [ -f "$CFG" ] && command -v xray >/dev/null 2>&1; then
+        echo -e " ${D}Tes konfigurasi Xray (${CFG})...${N}"
+        if ! xray run -test -config "$CFG" >/tmp/xray_test.log 2>&1; then
+            echo -e " ${R}[FAIL] Config Xray error:${N}"
+            tail -n 6 /tmp/xray_test.log
+        else
+            echo -e " ${G}[OK] Config Xray valid.${N}"
+        fi
     fi
-else
+
+    systemctl daemon-reload
     systemctl restart xray
-fi
-sleep 1
-systemctl is-active --quiet xray && echo -e " Xray    : ${G}ON (active)${N}" || { echo -e " Xray    : ${R}OFF${N}"; journalctl -u xray -n 10 --no-pager; }
+    if systemctl is-active --quiet xray; then
+        echo -e " ${G}[OK] Xray berhasil berjalan (ACTIVE).${N}"
+    else
+        echo -e " ${R}[FAIL] Xray masih OFF! Cek log:${N}"
+        journalctl -u xray -n 8 --no-pager
+    fi
+}
 
-if nginx -t >/dev/null 2>&1; then
-    systemctl restart nginx
-    sleep 1
-    systemctl is-active --quiet nginx && echo -e " Nginx   : ${G}ON (active)${N}" || { echo -e " Nginx   : ${R}OFF${N}"; journalctl -u nginx -n 5 --no-pager; }
-else
-    echo -e " Nginx   : ${R}OFF (Config Error)${N}"; nginx -t
-fi
+fix_nginx_svc() {
+    echo -e "\n ${B}${Y}[2] Memperbaiki Nginx...${N}"
+    mkdir -p /var/log/nginx /var/cache/nginx
+    if nginx -t >/tmp/nginx_test.log 2>&1; then
+        echo -e " ${G}[OK] Config Nginx valid.${N}"
+    else
+        echo -e " ${R}[FAIL] Config Nginx error:${N}"
+        cat /tmp/nginx_test.log
+    fi
 
-systemctl restart dropbear ws ssh 2>/dev/null
-systemctl is-active --quiet dropbear && echo -e " Dropbr  : ${G}ON (active)${N}" || echo -e " Dropbr  : ${R}OFF${N}"
-systemctl is-active --quiet ws && echo -e " WS      : ${G}ON (active)${N}" || echo -e " WS      : ${R}OFF${N}"
-systemctl is-active --quiet ssh && echo -e " SSH     : ${G}ON (active)${N}" || echo -e " SSH     : ${R}OFF${N}"
-echo -e " ${D}------------------------------------------${N}"
+    # Cek jika port 80/443 nyangkut bukan oleh nginx
+    systemctl restart nginx 2>/dev/null
+    if ! systemctl is-active --quiet nginx; then
+        echo -e " ${Y}Port 80/443 mungkin bentrok, mencoba paksa restart...${N}"
+        fuser -k 80/tcp 443/tcp >/dev/null 2>&1
+        sleep 1
+        systemctl start nginx
+    fi
+
+    if systemctl is-active --quiet nginx; then
+        echo -e " ${G}[OK] Nginx berhasil berjalan (ACTIVE).${N}"
+    else
+        echo -e " ${R}[FAIL] Nginx masih OFF! Cek log:${N}"
+        journalctl -u nginx -n 8 --no-pager
+    fi
+}
+
+fix_ssh_ws() {
+    echo -e "\n ${B}${Y}[3] Memperbaiki SSH, Dropbear & WS...${N}"
+    for svc in ssh dropbear ws; do
+        systemctl restart "$svc" 2>/dev/null
+        if systemctl is-active --quiet "$svc"; then
+            echo -e "  ${G}●${N} ${W}%-12s${N} ${G}ACTIVE${N}" | sed "s/%-12s/$svc/"
+        else
+            echo -e "  ${R}○${N} ${W}%-12s${N} ${R}OFF / gagal${N}" | sed "s/%-12s/$svc/"
+        fi
+    done
+}
+
+fix_ssl() {
+    echo -e "\n ${B}${Y}[4] Memeriksa & Fix SSL...${N}"
+    mkdir -p /etc/xray
+    if [ -n "$DOMAIN" ] && [ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
+        ln -sf "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" /etc/xray/xray.crt
+        ln -sf "/etc/letsencrypt/live/${DOMAIN}/privkey.pem" /etc/xray/xray.key
+        echo -e " ${G}[OK] Symlink SSL diperbarui untuk ${DOMAIN}.${N}"
+    fi
+
+    if [ -f /etc/xray/xray.crt ] && [ -f /etc/xray/xray.key ]; then
+        chmod 644 /etc/xray/xray.crt
+        chmod 600 /etc/xray/xray.key
+        EXP=$(openssl x509 -enddate -noout -in /etc/xray/xray.crt 2>/dev/null | cut -d= -f2)
+        echo -e " ${G}[OK] Sertifikat ditemukan (Exp: ${EXP}).${N}"
+    else
+        echo -e " ${R}[FAIL] File /etc/xray/xray.crt atau .key tidak ada!${N}"
+    fi
+}
+
+fix_db() {
+    echo -e "\n ${B}${Y}[5] Memperbaiki Folder Database...${N}"
+    mkdir -p /etc/frenet/ssh /etc/frenet/xray /etc/frenet/lock
+    chmod 755 /etc/frenet /etc/frenet/ssh /etc/frenet/xray /etc/frenet/lock
+    systemctl restart sanggar-quota.service 2>/dev/null
+    echo -e " ${G}[OK] Folder /etc/frenet/ siap digunakan.${N}"
+}
+
+cek_log() {
+    clear
+    echo -e " ${B}${C}LOG ERROR TERAKHIR (XRAY & NGINX)${N}"
+    echo -e " ${D}${LINE}${N}"
+    echo -e " ${B}${Y}--- XRAY (journalctl) ---${N}"
+    journalctl -u xray -n 10 --no-pager 2>/dev/null
+    echo -e "\n ${B}${Y}--- NGINX (error.log) ---${N}"
+    tail -n 10 /var/log/nginx/error.log 2>/dev/null || echo " (tidak ada log)"
+    echo -e " ${D}${LINE}${N}"
+    read -n 1 -s -r -p " Tekan tombol apa saja untuk kembali..."
+    echo ""
+}
+
+while true; do
+    clear
+    echo -e " ${B}${C}FIX XRAY, NGINX & SERVIS${N}"
+    echo -e " ${D}${LINE}${N}"
+    echo -e " ${C}[01]${N} Fix Xray Offline / Permission Log"
+    echo -e " ${C}[02]${N} Fix Nginx Error / Port Bentrok"
+    echo -e " ${C}[03]${N} Fix SSH, Dropbear & WS"
+    echo -e " ${C}[04]${N} Fix SSL & Sertifikat"
+    echo -e " ${C}[05]${N} Fix Database & Lock (/etc/frenet)"
+    echo -e " ${C}[06]${N} Cek Log Error Xray & Nginx"
+    echo -e " ${G}[07]${N} Auto-Fix Semua (1-5 Sekaligus)"
+    echo -e " ${R}[00]${N} Kembali"
+    echo -e " ${D}${LINE}${N}"
+    echo -ne " ${B}${C}Pilih ›${N} "; read -r OPT
+
+    case "$OPT" in
+        1|01) fix_xray_svc; read -p " Enter..." ;;
+        2|02) fix_nginx_svc; read -p " Enter..." ;;
+        3|03) fix_ssh_ws; read -p " Enter..." ;;
+        4|04) fix_ssl; read -p " Enter..." ;;
+        5|05) fix_db; read -p " Enter..." ;;
+        6|06) cek_log ;;
+        7|07) fix_db; fix_ssl; fix_xray_svc; fix_nginx_svc; fix_ssh_ws; read -p " Enter..." ;;
+        0|00|"") exit 0 ;;
+        *) echo -e " ${R}Pilihan tidak valid!${N}"; sleep 1 ;;
+    esac
+done
 EOF
 
 # ==========================================================
@@ -3457,7 +3548,7 @@ while true; do
         5|05) clear; fix-banner; read -p " Enter..." ;;
         6|06) clear; xp; sleep 1 ;;
         7|07) clear; m-backup ;;
-        8|08) clear; fix-xray; read -p " Enter..." ;;
+        8|08) clear; fix-xray ;;
         9|09) systemctl restart dropbear ws nginx xray frenet-slowdns 2>/dev/null; sleep 1 ;;
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; cek-bw; read -p " Enter..." ;;
