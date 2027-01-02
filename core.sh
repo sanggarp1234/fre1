@@ -3541,11 +3541,10 @@ while true; do
     printf " ${C}[01]${N} ${W}%-16s${N} ${C}[08]${N} ${W}%s${N}\n" "SSH Websocket" "Fix Xray & Nginx"
     printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Restart Servis"
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
-    printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Cek Bandwidth"
-    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Auto-Reboot & RAM"
-    printf " ${C}[06]${N} ${W}%-16s${N} ${Y}[13]${N} ${W}%s${N}\n" "Hapus Expired" "Refresh IP VPS"
-    printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
-    echo -e " ${C}[15]${N} Update Script"
+    printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
+    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Refresh IP VPS"
+    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Hapus Expired" "Scan Sanggar"
+    printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
     echo -e " ${D}────────────────────────────────────────${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
@@ -3560,11 +3559,10 @@ while true; do
         8|08) clear; fix-xray ;;
         9|09) systemctl restart dropbear ws nginx xray frenet-slowdns 2>/dev/null; sleep 1 ;;
         10) clear; cek-port; read -p " Enter..." ;;
-        11) clear; cek-bw; read -p " Enter..." ;;
-        12) clear; m-reboot ;;
-        13) rm -f /etc/frenet-net.cache; sleep 1 ;;
-        14) clear; m-scan ;;
-        15) clear; update-sc ;;
+        11) clear; m-reboot ;;
+        12) rm -f /etc/frenet-net.cache; sleep 1 ;;
+        13) clear; m-scan ;;
+        14) clear; update-sc ;;
         0|00|x|X) clear; exit 0 ;;
     esac
 done
