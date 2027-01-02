@@ -3382,8 +3382,7 @@ echo -e " ${D}Menarik pembaruan terbaru dari GitHub...${N}\n"
 
 if [ -d "$REPO_DIR/.git" ]; then
     cd "$REPO_DIR" || exit 1
-    git fetch origin main
-    git reset --hard origin/main
+    git fetch origin main && git reset --hard origin/main
 else
     rm -rf "$REPO_DIR"
     git clone "$REPO_URL" "$REPO_DIR" || { echo -e " ${R}[ERROR] Gagal clone repo!${N}"; exit 1; }
@@ -3392,20 +3391,40 @@ fi
 
 cp "$REPO_DIR/core.sh" /root/core.sh
 
-# Update Menu 1 (m-ssh) jika masih pakai label lama
+# Ekstrak ulang script inti secara akurat memakai Python
+python3 - << 'EXTRACT'
+import re
+with open("/root/fre1/core.sh", "r") as f:
+    src = f.read()
+
+targets = [
+    "/usr/local/sbin/fix-banner",
+    "/usr/local/sbin/fix-xray",
+    "/usr/local/sbin/update-sc",
+    "/usr/local/sbin/menu",
+]
+
+for path in targets:
+    pat = r"cat << 'EOF' > " + re.escape(path) + r"\n(.*?)\nEOF"
+    m = re.search(pat, src, re.S)
+    if m:
+        with open(path, "w") as out:
+            out.write(m.group(1) + "\n")
+        print(f" [OK] Updated: {path}")
+    else:
+        print(f" [SKIP] Tidak ditemukan: {path}")
+EXTRACT
+
+# Pastikan label Menu 1 [10] ikut terupdate
 sed -i 's/\[10\]${N} Info SlowDNS & Port/\[10\]${N} Info Port \& SSL/' /usr/local/sbin/m-ssh 2>/dev/null
 sed -i 's/10) clear; cek-slowdns; pr ;;/10) clear; cek-port; pr ;;/' /usr/local/sbin/m-ssh 2>/dev/null
 
-# Ekstrak ulang fix-banner & update-sc dari core.sh terbaru
-awk "/cat << 'EOF' > \/usr\/local\/sbin\/fix-banner/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/fix-banner
-awk "/cat << 'EOF' > \/usr\/local\/sbin\/update-sc/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/update-sc
-awk "/cat << 'EOF' > \/usr\/local\/sbin\/menu/{flag=1; next} /^EOF$/{flag=0} flag" "$REPO_DIR/core.sh" > /usr/local/sbin/menu
-
-chmod +x /usr/local/sbin/fix-banner /usr/local/sbin/update-sc /usr/local/sbin/menu /usr/local/sbin/m-ssh 2>/dev/null
+chmod +x /usr/local/sbin/fix-banner /usr/local/sbin/fix-xray /usr/local/sbin/update-sc /usr/local/sbin/menu /usr/local/sbin/m-ssh 2>/dev/null
 
 echo -e "\n ${G}[OK] Script berhasil diperbarui ke versi terbaru!${N}"
 echo -e " ${D}------------------------------------------${N}"
-read -p " Tekan Enter untuk kembali ke menu..."
+read -p " Tekan Enter untuk memuat ulang menu..."
+exec /usr/local/sbin/menu
 EOF
 
 # ==========================================================
