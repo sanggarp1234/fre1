@@ -3606,6 +3606,138 @@ esac
 EOF
 chmod +x /usr/local/sbin/tema-sc
 
+cat << 'EOF' > /usr/local/sbin/anti-ddos
+#!/bin/bash
+set -u
+
+C='[36m'; G='[32m'; Y='[33m'; R='[31m'; W='[97m'; D='[90m'; N='[0m'
+CHAIN="FRENET_DDOS"
+SYSCTL_FILE="/etc/sysctl.d/99-frenet-antiddos.conf"
+
+# Ambil IP SSH yang sedang aktif agar tidak terblokir sendiri
+MY_IP=$(echo "${SSH_CLIENT:-}" | awk '{print $1}')
+[ -z "$MY_IP" ] && MY_IP=$(ss -tnp 2>/dev/null | awk '/sshd/{print $5}' | cut -d: -f1 | head -n1)
+
+have_ipt() { command -v iptables >/dev/null 2>&1; }
+
+ensure_chain() {
+  have_ipt || return 1
+  iptables -N "$CHAIN" 2>/dev/null || true
+  iptables -C INPUT -j "$CHAIN" 2>/dev/null || iptables -I INPUT 1 -j "$CHAIN"
+}
+
+show_status() {
+  clear
+  echo -e "${C}=== SANGGAR FRENET - ANTI DDOS ===${N}"
+  echo -e "${D}────────────────────────────────────────${N}"
+  echo -e "${W}IP Admin Aktif :${N} ${G}${MY_IP:-tidak terdeteksi}${N}"
+  echo -e "${W}TCP SYN Cookies:${N} $(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo 'N/A')"
+  echo -e "${W}Koneksi        :${N} $(ss -tan 2>/dev/null | awk 'NR>1{c[$1]++} END{printf "ESTAB=%d SYN-RECV=%d", c["ESTAB"]+0, c["SYN-RECV"]+0}')"
+  if have_ipt && iptables -L "$CHAIN" -n >/dev/null 2>&1; then
+    BLK_CNT=$(iptables -L "$CHAIN" -n 2>/dev/null | awk '$1=="DROP"{n++} END{print n+0}')
+    echo -e "${W}IP Terblokir   :${N} ${R}${BLK_CNT}${N}"
+  else
+    echo -e "${W}IP Terblokir   :${N} ${D}chain belum aktif${N}"
+  fi
+  echo -e "${D}────────────────────────────────────────${N}"
+}
+
+while true; do
+  show_status
+  echo " [1] Aktifkan Hardening Sysctl (SYN Cookies)"
+  echo " [2] Cek Top 10 IP Koneksi Terbanyak"
+  echo " [3] Pasang Rate-Limit SSH (Aman)"
+  echo " [4] Auto-Block IP Flood (Threshold > 60)"
+  echo " [5] Unblock IP Manual"
+  echo " [6] Reset Semua Aturan Anti-DDoS"
+  echo " [0] Kembali"
+  echo -e "${D}────────────────────────────────────────${N}"
+  read -rp " Pilih: " opt
+
+  case "$opt" in
+    1)
+      sysctl -w net.ipv4.tcp_syncookies=1 net.ipv4.icmp_echo_ignore_broadcasts=1 net.ipv4.conf.all.rp_filter=1 >/dev/null
+      cat << 'SYSCTL' > "$SYSCTL_FILE"
+net.ipv4.tcp_syncookies = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.conf.all.rp_filter = 1
+SYSCTL
+      echo -e "${G}[OK] Hardening sysctl aktif & tersimpan.${N}"
+      sleep 1.5
+      ;;
+    2)
+      echo ""
+      echo -e "${C}Top 10 IP (ESTAB):${N}"
+      ss -tn state established 2>/dev/null \
+        | awk 'NR>1{ip=$5; sub(/:[^:]+$/,"",ip); gsub(/^\[|\]$/,"",ip); if(ip!="") c[ip]++} END{for(i in c) printf "%5d  %s
+", c[i], i}' \
+        | sort -nr | head -n 10
+      echo ""
+      read -rp " Tekan Enter untuk kembali..." _
+      ;;
+    3)
+      if have_ipt; then
+        [ -n "$MY_IP" ] && { iptables -C INPUT -s "$MY_IP" -p tcp --dport 22 -j ACCEPT 2>/dev/null || iptables -I INPUT -s "$MY_IP" -p tcp --dport 22 -j ACCEPT; }
+        iptables -C INPUT -p tcp --dport 22 -m state --state NEW -m recent --set --name SSH_RL 2>/dev/null || \
+          iptables -I INPUT -p tcp --dport 22 -m state --state NEW -m recent --set --name SSH_RL
+        iptables -C INPUT -p tcp --dport 22 -m state --state NEW -m recent --update --seconds 60 --hitcount 8 --rttl --name SSH_RL -j DROP 2>/dev/null || \
+          iptables -I INPUT -p tcp --dport 22 -m state --state NEW -m recent --update --seconds 60 --hitcount 8 --rttl --name SSH_RL -j DROP
+        echo -e "${G}[OK] Rate-limit SSH aktif (8/60s, IP admin diamankan).${N}"
+      else
+        echo -e "${R}[!] iptables tidak tersedia.${N}"
+      fi
+      sleep 1.5
+      ;;
+    4)
+      if ! have_ipt; then
+        echo -e "${R}[!] iptables tidak tersedia.${N}"; sleep 1.5; continue
+      fi
+      ensure_chain
+      BLOCKED=0
+      while read -r cnt ip; do
+        [ -z "$ip" ] && continue
+        case "$ip" in
+          127.0.0.1|::1|0.0.0.0) continue ;;
+        esac
+        [ -n "$MY_IP" ] && [ "$ip" = "$MY_IP" ] && continue
+        if ! iptables -C "$CHAIN" -s "$ip" -j DROP 2>/dev/null; then
+          iptables -A "$CHAIN" -s "$ip" -j DROP
+          BLOCKED=$((BLOCKED + 1))
+          echo -e "${Y}[+] Blokir $ip ($cnt koneksi)${N}"
+        fi
+      done < <(ss -tn state established 2>/dev/null \
+        | awk 'NR>1{ip=$5; sub(/:[^:]+$/,"",ip); gsub(/^\[|\]$/,"",ip); if(ip!="") c[ip]++} END{for(i in c) if(c[i]>60) print c[i], i}')
+      echo -e "${G}[OK] Selesai. IP baru diblokir: ${BLOCKED}${N}"
+      sleep 1.5
+      ;;
+    5)
+      if ! have_ipt; then
+        echo -e "${R}[!] iptables tidak tersedia.${N}"; sleep 1.5; continue
+      fi
+      iptables -L "$CHAIN" -n --line-numbers 2>/dev/null || true
+      read -rp " Masukkan IP yang ingin dibuka: " target_ip
+      if [ -n "$target_ip" ]; then
+        while iptables -D "$CHAIN" -s "$target_ip" -j DROP 2>/dev/null; do :; done
+        echo -e "${G}[OK] $target_ip dihapus dari blokir.${N}"
+      fi
+      sleep 1.5
+      ;;
+    6)
+      if have_ipt; then
+        iptables -D INPUT -j "$CHAIN" 2>/dev/null || true
+        iptables -F "$CHAIN" 2>/dev/null || true
+        iptables -X "$CHAIN" 2>/dev/null || true
+        echo -e "${G}[OK] Chain $CHAIN dibersihkan.${N}"
+      fi
+      sleep 1.5
+      ;;
+    0) exit 0 ;;
+    *) echo -e "${Y}[!] Pilihan tidak valid.${N}"; sleep 1 ;;
+  esac
+done
+EOF
+chmod +x /usr/local/sbin/anti-ddos
+
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
@@ -3625,7 +3757,7 @@ while true; do
     printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Clear Log"
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
     printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
-    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Refresh IP VPS"
+    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Anti DDoS"
     printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Sanggar"
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
