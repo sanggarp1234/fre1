@@ -3610,7 +3610,7 @@ cat << 'EOF' > /usr/local/sbin/anti-ddos
 #!/bin/bash
 set -u
 
-C='[36m'; G='[32m'; Y='[33m'; R='[31m'; W='[97m'; D='[90m'; N='[0m'
+C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'
 CHAIN="FRENET_DDOS"
 SYSCTL_FILE="/etc/sysctl.d/99-frenet-antiddos.conf"
 
@@ -3669,8 +3669,7 @@ SYSCTL
       echo ""
       echo -e "${C}Top 10 IP (ESTAB):${N}"
       ss -tn state established 2>/dev/null \
-        | awk 'NR>1{ip=$5; sub(/:[^:]+$/,"",ip); gsub(/^\[|\]$/,"",ip); if(ip!="") c[ip]++} END{for(i in c) printf "%5d  %s
-", c[i], i}' \
+        | awk 'NR>1{ip=$5; sub(/:[^:]+$/,"",ip); gsub(/^\[|\]$/,"",ip); if(ip!="") c[ip]++} END{for(i in c) printf "%5d  %s\n", c[i], i}' \
         | sort -nr | head -n 10
       echo ""
       read -rp " Tekan Enter untuk kembali..." _
@@ -3769,13 +3768,13 @@ while true; do
         3|03) clear; m-trojan ;;
         4|04) clear; m-slowdns ;;
         5|05) clear; fix-banner; read -p " Enter..." ;;
-        6|06) clear; tema-sc ;;
+        6|06) clear; if [ -x /usr/local/sbin/tema-sc ]; then /usr/local/sbin/tema-sc || true; else echo 'tema-sc tidak ditemukan'; sleep 1; fi ;;
         7|07) clear; m-backup ;;
         8|08) clear; fix-xray ;;
         9|09) systemctl restart dropbear ws nginx xray frenet-slowdns 2>/dev/null; sleep 1 ;;
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; m-reboot ;;
-        12) rm -f /etc/frenet-net.cache; sleep 1 ;;
+        12) clear; if [ -x /usr/local/sbin/anti-ddos ]; then /usr/local/sbin/anti-ddos || true; else rm -f /etc/frenet-net.cache; sleep 1; fi ;;
         13) clear; m-scan ;;
         14) clear; update-sc ;;
         0|00|x|X) clear; exit 0 ;;
