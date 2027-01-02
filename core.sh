@@ -3737,6 +3737,97 @@ done
 EOF
 chmod +x /usr/local/sbin/anti-ddos
 
+cat << 'EOF' > /usr/local/sbin/scan-ip-vps
+#!/bin/bash
+set -u
+C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; W='\033[97m'; N='\033[0m'
+CFG="/etc/xray/vip_domains.list"
+OUT="/tmp/frenet_dom_res.txt"
+mkdir -p /etc/xray
+
+if [ ! -s "$CFG" ]; then
+  cat << 'LIST' > "$CFG"
+id1.sanggarr.biz.id|172.235.255.9
+id1.sanggarr.web.id|172.235.255.134
+sg1.sanggarr.biz.id|157.245.155.220
+sg2.sanggarr.biz.id|178.128.208.192
+sg3vip.sanggarr.biz.id|104.64.26.135
+sg1vip.sanggarr.my.id|174.138.28.142
+sg3vip.sanggarr.my.id|178.128.58.180
+LIST
+fi
+
+clear
+echo -e "${D}────────────────────────────────────────${N}"
+echo -e "         ${C}SANGGAR DOMAIN CHECK${N}"
+echo -e "${D}────────────────────────────────────────${N}"
+
+: > "$OUT"
+resolve_ip() {
+  local dom="$1" ip=""
+  if command -v dig >/dev/null 2>&1; then
+    ip=$(dig +short +time=2 +tries=1 A "$dom" 2>/dev/null | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1 || true)
+  fi
+  if [ -z "$ip" ] && command -v getent >/dev/null 2>&1; then
+    ip=$(getent ahostsv4 "$dom" 2>/dev/null | awk '{print $1; exit}' || true)
+  fi
+  printf '%s' "$ip"
+}
+
+chk_dom() {
+  local idx="$1" dom="$2" exp_ip="$3"
+  local res_ip st="OFF" p
+  res_ip=$(resolve_ip "$dom")
+  [ -z "$res_ip" ] && res_ip="${exp_ip:--}"
+
+  if [ -n "$res_ip" ] && [ "$res_ip" != "-" ]; then
+    for p in 443 80 22; do
+      if timeout 2 bash -c "</dev/tcp/$res_ip/$p" >/dev/null 2>&1; then
+        st="ON"
+        break
+      fi
+    done
+  fi
+  printf '%04d|%s|%s|%s\n' "$idx" "$st" "$dom" "$res_ip" >> "$OUT"
+}
+
+idx=0
+while IFS= read -r line; do
+  line="${line%$'\r'}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  [ -z "$line" ] || [[ "$line" == \#* ]] && continue
+  dom=$(printf '%s' "$line" | awk -F'|' '{print $1}' | xargs)
+  exp_ip=$(printf '%s' "$line" | awk -F'|' '{print $2}' | xargs)
+  [ -z "$dom" ] && continue
+  idx=$((idx + 1))
+  chk_dom "$idx" "$dom" "$exp_ip" &
+  ((idx % 10 == 0)) && wait
+done < "$CFG"
+wait
+
+total=0; on_cnt=0
+while IFS='|' read -r _ st dom ip; do
+  total=$((total + 1))
+  if [ "$st" = "ON" ]; then
+    on_cnt=$((on_cnt + 1))
+    printf " ${G}%-4s${N} %-25s %s\n" "ON" "$dom" "$ip"
+  else
+    printf " ${R}%-4s${N} %-25s %s\n" "OFF" "$dom" "$ip"
+  fi
+done < <(sort -t'|' -k1,1n "$OUT")
+
+echo ""
+echo -e "${D}────────────────────────────────────────${N}"
+echo -e " Total: ${W}${total}${N} domain VIP  (${G}ON: ${on_cnt}${N} | ${R}OFF: $((total - on_cnt))${N})"
+echo -e "${D}Daftar : ${CFG}${N}"
+echo ""
+read -rp " [e] Edit daftar domain | Enter kembali: " act
+if [ "${act,,}" = "e" ]; then
+  ${EDITOR:-nano} "$CFG"
+fi
+EOF
+chmod +x /usr/local/sbin/scan-ip-vps
+
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
@@ -3757,7 +3848,7 @@ while true; do
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
     printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
     printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Anti DDoS"
-    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Sanggar"
+    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Domain"
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
     echo -e " ${D}${B_BL}${TL}${B_BR}${N}"
@@ -3775,8 +3866,8 @@ while true; do
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; m-reboot ;;
         12) clear; if [ -x /usr/local/sbin/anti-ddos ]; then /usr/local/sbin/anti-ddos || true; else rm -f /etc/frenet-net.cache; sleep 1; fi ;;
-        13) clear; m-scan ;;
-        14) clear; update-sc ;;
+        13) clear; scan-ip-vps ;;
+L|14) clear; if [ -x /usr/local/sbin/scan-ip-vps ]; then /usr/local/sbin/scan-ip-vps || true; else update-sc; fi ;;
         0|00|x|X) clear; exit 0 ;;
     esac
 done
