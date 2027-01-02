@@ -3401,6 +3401,7 @@ targets = [
     "/usr/local/sbin/fix-banner",
     "/usr/local/sbin/fix-xray",
     "/usr/local/sbin/update-sc",
+    "/usr/local/sbin/frenet-ui",
     "/usr/local/sbin/menu",
 ]
 
@@ -3419,7 +3420,7 @@ EXTRACT
 sed -i 's/\[10\]${N} Info SlowDNS & Port/\[10\]${N} Info Port \& SSL/' /usr/local/sbin/m-ssh 2>/dev/null
 sed -i 's/10) clear; cek-slowdns; pr ;;/10) clear; cek-port; pr ;;/' /usr/local/sbin/m-ssh 2>/dev/null
 
-chmod +x /usr/local/sbin/fix-banner /usr/local/sbin/fix-xray /usr/local/sbin/update-sc /usr/local/sbin/menu /usr/local/sbin/m-ssh 2>/dev/null
+chmod +x /usr/local/sbin/frenet-ui /usr/local/sbin/fix-banner /usr/local/sbin/fix-xray /usr/local/sbin/update-sc /usr/local/sbin/menu /usr/local/sbin/m-ssh 2>/dev/null
 
 echo -e "\n ${G}[OK] Script berhasil diperbarui ke versi terbaru!${N}"
 echo -e " ${D}------------------------------------------${N}"
