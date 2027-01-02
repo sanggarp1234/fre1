@@ -1726,18 +1726,32 @@ C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m
 clear
 echo -e "\n ${B}${C}CEK & FIX XRAY / NGINX / WS / SSH${N}"
 echo -e " ${D}------------------------------------------${N}"
-mkdir -p /var/log/xray && touch /var/log/xray/access.log /var/log/xray/error.log
-chown -R nobody:nogroup /var/log/xray && chmod 750 /var/log/xray && chmod 640 /var/log/xray/*.log
+
+# Deteksi user asli yang menjalankan xray.service
+XRAY_USER=$(systemctl show -p User --value xray 2>/dev/null)
+XRAY_GROUP=$(systemctl show -p Group --value xray 2>/dev/null)
+[ -z "$XRAY_USER" ] && XRAY_USER="root"
+[ -z "$XRAY_GROUP" ] && XRAY_GROUP=$(id -gn "$XRAY_USER" 2>/dev/null || echo "root")
+
+mkdir -p /var/log/xray
+touch /var/log/xray/access.log /var/log/xray/error.log
+chown -R "${XRAY_USER}:${XRAY_GROUP}" /var/log/xray 2>/dev/null
+chmod 755 /var/log/xray
+chmod 664 /var/log/xray/*.log
+
 systemctl unmask xray nginx dropbear ws ssh 2>/dev/null
 systemctl daemon-reload
 
-# Cek config Xray sebelum restart
-if [ -f /etc/xray/config.json ] && command -v xray >/dev/null 2>&1; then
-    if xray run -test -config /etc/xray/config.json >/dev/null 2>&1; then
+# Deteksi path config Xray (/usr/local/etc/xray atau /etc/xray)
+XRAY_CFG="/usr/local/etc/xray/config.json"
+[ ! -f "$XRAY_CFG" ] && XRAY_CFG="/etc/xray/config.json"
+
+if [ -f "$XRAY_CFG" ] && command -v xray >/dev/null 2>&1; then
+    if xray run -test -config "$XRAY_CFG" >/dev/null 2>&1; then
         systemctl restart xray
     else
         echo -e " ${R}[ERROR] Config Xray bermasalah:${N}"
-        xray run -test -config /etc/xray/config.json
+        xray run -test -config "$XRAY_CFG"
     fi
 else
     systemctl restart xray
@@ -1745,7 +1759,6 @@ fi
 sleep 1
 systemctl is-active --quiet xray && echo -e " Xray    : ${G}ON (active)${N}" || { echo -e " Xray    : ${R}OFF${N}"; journalctl -u xray -n 10 --no-pager; }
 
-# Cek config & status aktual Nginx
 if nginx -t >/dev/null 2>&1; then
     systemctl restart nginx
     sleep 1
@@ -1754,7 +1767,6 @@ else
     echo -e " Nginx   : ${R}OFF (Config Error)${N}"; nginx -t
 fi
 
-# Restart & cek Dropbear, WS, SSH
 systemctl restart dropbear ws ssh 2>/dev/null
 systemctl is-active --quiet dropbear && echo -e " Dropbr  : ${G}ON (active)${N}" || echo -e " Dropbr  : ${R}OFF${N}"
 systemctl is-active --quiet ws && echo -e " WS      : ${G}ON (active)${N}" || echo -e " WS      : ${R}OFF${N}"
