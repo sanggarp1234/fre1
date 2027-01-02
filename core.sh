@@ -3854,8 +3854,8 @@ while true; do
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
     printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
     printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Anti DDoS"
-    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Domain"
-    printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
+    printf " ${C}[06]${N} ${W}%-16s${N}\n" "Tema SC"
+    printf " ${C}[07]${N} ${W}%-16s${N}\n" "Backup & Restore"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
     echo -e " ${D}${B_BL}${TL}${B_BR}${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
