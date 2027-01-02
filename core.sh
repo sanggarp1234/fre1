@@ -3872,8 +3872,6 @@ while true; do
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; m-reboot ;;
         12) clear; if [ -x /usr/local/sbin/anti-ddos ]; then /usr/local/sbin/anti-ddos || true; else rm -f /etc/frenet-net.cache; sleep 1; fi ;;
-        13) clear; scan-ip-vps ;;
-L|14) clear; if [ -x /usr/local/sbin/scan-ip-vps ]; then /usr/local/sbin/scan-ip-vps || true; else update-sc; fi ;;
         0|00|x|X) clear; exit 0 ;;
     esac
 done
