@@ -3150,6 +3150,24 @@ EOF
 cat << 'EOF' > /usr/local/sbin/frenet-ui
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null || echo "5")
+case "$THEME_ID" in
+  1) # Cyberpunk Neon (Double Line + Magenta/Cyan)
+     C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'
+     B_TL='╔'; B_TR='╗' ;;
+  2) # Emerald Matrix (Heavy Line + Green)
+     C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
+     B_TL='┏'; B_TR='┓' ;;
+  3) # Crimson Red (Rounded Line + Red/Yellow)
+     C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'
+     B_TL='╭'; B_TR='╮' ;;
+  4) # Gold Luxury (Block 3D Line + Gold/Cyan)
+     C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀'
+     B_TL='▛'; B_TR='▜' ;;
+  *) # Tampilan Awal (Classic Thin Line)
+     C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'
+     B_TL=''; B_TR='' ;;
+esac
 
 [ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
 
@@ -3207,7 +3225,7 @@ fi
 clear
 echo ""
 echo -e " ${B}${C}SANGGAR FRENET${N}"
-echo -e " ${D}────────────────────────────────────────${N}"
+echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
 printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
 REGION_CACHE="/tmp/frenet_region"
 if [ ! -s "$REGION_CACHE" ]; then
@@ -3224,7 +3242,7 @@ printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
 printf " ${W}%-8s${N}: %s\n" "Hari Ini" "$BW_TODAY"
 printf " ${W}%-8s${N}: %s\n" "Kemarin" "$BW_YEST"
 printf " ${W}%-8s${N}: %s\n" "Bulanan" "$BW_MONTH"
-echo -e " ${D}────────────────────────────────────────${N}"
+echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
 printf " "
 svc_st "dropbear" "" "DROP"; printf "   "
 svc_st "ws" "" "WS"; printf "   "
@@ -3232,7 +3250,7 @@ svc_st "nginx" "" "NGX"; printf "   "
 svc_st "xray" "" "XRAY"
 echo ""
 printf " ${Y}SSH:${N} ${W}%s${N}  ${Y}VMess:${N} ${W}%s${N}  ${Y}VLESS:${N} ${W}%s${N}  ${Y}Trojan:${N} ${W}%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
-echo -e " ${D}────────────────────────────────────────${N}"
+echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
 EOF
 ln -sf /usr/local/sbin/frenet-ui /usr/bin/welcome
 chmod +x /usr/local/sbin/frenet-ui /usr/bin/welcome
@@ -3558,9 +3576,68 @@ echo ""
 EOF
 chmod +x /usr/local/sbin/clear-log
 
+cat << 'EOF' > /usr/local/sbin/tema-sc
+#!/bin/bash
+THEME_FILE="/etc/xray/sc_theme"
+[ ! -f "$THEME_FILE" ] && echo "5" > "$THEME_FILE"
+CUR=$(cat "$THEME_FILE" 2>/dev/null)
+
+C='[36m'; M='[35m'; G='[32m'; R='[31m'; Y='[33m'
+W='[97m'; D='[90m'; N='[0m'; B='[1m'
+
+clear
+echo ""
+echo -e " ${B}${C}PILIH TEMA SC (3D STYLE)${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
+echo -e " ${C}[1]${N} ${M}${B}Cyberpunk Neon${N}   ${D}(Ungu + Cyan  ╔═╗)${N}"
+echo -e " ${C}[2]${N} ${G}${B}Emerald Matrix${N}   ${D}(Hijau + Gelap ┏━┓)${N}"
+echo -e " ${C}[3]${N} ${R}${B}Crimson Red${N}      ${D}(Merah + Putih ╭─╮)${N}"
+echo -e " ${C}[4]${N} ${Y}${B}Gold Luxury${N}      ${D}(Emas + Putih  ╔═╗)${N}"
+echo -e " ${C}[5]${N} ${W}${B}Tampilan Awal${N}    ${D}(Cyan + Abu   ───)${N}"
+echo -e " ${R}[0]${N} ${W}Kembali${N}"
+echo -e " ${D}────────────────────────────────────────${N}"
+echo -e " ${W}Tema aktif saat ini :${N} ${G}[$CUR]${N}"
+echo ""
+read -rp " Pilih tema (1-5 / 0): " opt
+
+case "$opt" in
+    1|2|3|4|5)
+        echo "$opt" > "$THEME_FILE"
+        echo -e "
+ ${G}[OK]${N} ${W}Tema berhasil diubah ke [$opt]!${N}"
+        sleep 1
+        ;;
+    0) return 0 2>/dev/null || exit 0 ;;
+    *)
+        echo -e "
+ ${R}[!]${N} ${W}Pilihan tidak valid.${N}"
+        sleep 1
+        ;;
+esac
+EOF
+chmod +x /usr/local/sbin/tema-sc
+
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+THEME_ID=$(cat /etc/xray/sc_theme 2>/dev/null || echo "5")
+case "$THEME_ID" in
+  1) # Cyberpunk Neon (Double Line + Magenta/Cyan)
+     C='\033[96m'; W='\033[97m'; D='\033[95m'; TL='════════════════════════════════════════'
+     B_TL='╔'; B_TR='╗' ;;
+  2) # Emerald Matrix (Heavy Line + Green)
+     C='\033[92m'; W='\033[32m'; D='\033[92m'; TL='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
+     B_TL='┏'; B_TR='┓' ;;
+  3) # Crimson Red (Rounded Line + Red/Yellow)
+     C='\033[91m'; W='\033[93m'; D='\033[31m'; TL='────────────────────────────────────────'
+     B_TL='╭'; B_TR='╮' ;;
+  4) # Gold Luxury (Block 3D Line + Gold/Cyan)
+     C='\033[93m'; W='\033[96m'; D='\033[33m'; TL='▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀'
+     B_TL='▛'; B_TR='▜' ;;
+  *) # Tampilan Awal (Classic Thin Line)
+     C='\033[36m'; W='\033[97m'; D='\033[90m'; TL='────────────────────────────────────────'
+     B_TL=''; B_TR='' ;;
+esac
 
 while true; do
     /usr/local/sbin/frenet-ui
@@ -3569,10 +3646,10 @@ while true; do
     printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
     printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Auto-Reboot & RAM"
     printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Refresh IP VPS"
-    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Hapus Expired" "Scan Sanggar"
+    printf " ${C}[06]${N} ${W}%-16s${N} ${C}[13]${N} ${W}%s${N}\n" "Tema SC" "Scan Sanggar"
     printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Update Script"
     printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
-    echo -e " ${D}────────────────────────────────────────${N}"
+    echo -e " ${D}${B_TL}${TL}${B_TR}${N}"
     echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
     case $opt in
         1|01) clear; m-ssh ;;
@@ -3580,7 +3657,7 @@ while true; do
         3|03) clear; m-trojan ;;
         4|04) clear; m-slowdns ;;
         5|05) clear; fix-banner; read -p " Enter..." ;;
-        6|06) clear; xp; sleep 1 ;;
+        6|06) clear; tema-sc ;;
         7|07) clear; m-backup ;;
         8|08) clear; fix-xray ;;
         9|09) systemctl restart dropbear ws nginx xray frenet-slowdns 2>/dev/null; sleep 1 ;;
