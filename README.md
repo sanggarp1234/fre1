@@ -1,7 +1,3 @@
-# SANGGAR FRENET
-
-Script manajemen VPS tunneling (SSH Websocket, VMess, VLESS, Trojan WS, SlowDNS, Xray, Nginx, vnstat).
-
 ## Instalasi
 
 Jalankan sebagai root di Debian/Ubuntu:
